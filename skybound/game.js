@@ -49,7 +49,9 @@
     { id: 3, key: "laser", name: "激光", color: "#ff7fd0", desc: "持续光束穿透 · 等级越高光束越粗" },
     { id: 4, key: "missile", name: "追踪导弹", color: "#9dff8a", desc: "自动锁定并溅射爆炸 · 等级越高齐射越多" },
     { id: 5, key: "orbit", name: "旋转弹", color: "#ffe36e", desc: "环绕机体的能量球 · 可撞毁敌弹" },
-    { id: 6, key: "flame", name: "火焰弹", color: "#ff7a3d", desc: "短射程火舌穿透 · 点燃敌人持续灼烧" }
+    { id: 6, key: "flame", name: "火焰弹", color: "#ff7a3d", desc: "短射程火舌穿透 · 点燃敌人持续灼烧" },
+    { id: 7, key: "ice", name: "冰冻弹", color: "#8fe3ff", desc: "冰晶弹命中冻结 · 减速敌人与 Boss" },
+    { id: 8, key: "thunder", name: "雷电弹", color: "#c39bff", desc: "瞬发落雷 · 沿电弧连锁多个敌人" }
   ];
   const pointer = { x: W / 2, y: H * 0.8 };
   const state = {
@@ -59,7 +61,7 @@
     charge: 1, charging: false, chargeTime: 0, chargeReady: false, boss: null, bossSummon: 0, bossAnnounced: false,
     shake: 0, flash: 0, hitFreeze: 0, time: 0, stageStart: 0, last: 0, ticks: 0, scroll: 0
   };
-  let player, enemies = [], pShots = [], eShots = [], drops = [], sparks = [], rings = [], floaters = [], stars = [], scenery = [];
+  let player, enemies = [], pShots = [], eShots = [], drops = [], sparks = [], rings = [], floaters = [], bolts = [], stars = [], scenery = [];
   let idSeq = 0;
   let lastHud = "", lastLivesKey = "", lastBombPct = -1, lastWeaponKey = "";
   let drag = null;
@@ -111,6 +113,8 @@
     if (name === "missile") tone(300, 0.09, "square", 0.014, 620);
     if (name === "orbit") tone(760, 0.05, "sine", 0.016, 520);
     if (name === "flame") tone(190, 0.07, "sawtooth", 0.009, 70);
+    if (name === "ice") tone(1240, 0.09, "sine", 0.018, 720);
+    if (name === "bolt") { tone(92, 0.13, "sawtooth", 0.03, 42); tone(1380, 0.05, "square", 0.011, 400); }
     if (name === "start") { tone(330, 0.12, "triangle", 0.05, 520); tone(520, 0.19, "triangle", 0.05, 990, 0.1); }
     if (name === "win") { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, "triangle", 0.075, f, i * 0.13)); }
   }
@@ -213,10 +217,10 @@
   function startGame() {
     unlockAudio();
     Object.assign(state, { mode: "playing", score: 0, lives: 3, kills: 0, maxCombo: 0, combo: 0, comboTime: 0, wave: 1, stage: 0, stageTime: 0, stageStart: 0, sector: 0, bannerTime: 0, messageTime: 0, charge: 1, charging: false, chargeTime: 0, chargeReady: false, boss: null, bossSummon: 0, bossAnnounced: false, shake: 0, flash: 0, hitFreeze: 0, time: 0, scroll: 0 });
-    enemies = []; pShots = []; eShots = []; drops = []; sparks = []; rings = []; floaters = [];
+    enemies = []; pShots = []; eShots = []; drops = []; sparks = []; rings = []; floaters = []; bolts = [];
     drag = null; spawnScenery();
-    // levels 为六种武器各自独立的等级（索引 = 武器编号 - 1）；普通子弹（1 号脉冲弹）与道具弹分开计算。
-    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
+    // levels 为八种武器各自独立的等级（索引 = 武器编号 - 1）；普通子弹（1 号脉冲弹）与道具弹分开计算。
+    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
     for (const id of ["startScreen", "pauseScreen", "endScreen", "helpScreen"]) $(id).hidden = true;
     $("hud").setAttribute("aria-hidden", "false"); $("flightStatus").textContent = "飞行中";
     canvas.focus({ preventScroll: true });
@@ -225,7 +229,7 @@
   }
 
   function returnToHangar() {
-    state.mode = "menu"; state.boss = null; enemies = []; eShots = []; pShots = []; drops = [];
+    state.mode = "menu"; state.boss = null; enemies = []; eShots = []; pShots = []; drops = []; bolts = [];
     $("endScreen").hidden = true; $("pauseScreen").hidden = true; $("helpScreen").hidden = true; $("startScreen").hidden = false;
     $("hud").setAttribute("aria-hidden", "true"); $("bossHud").classList.remove("visible"); $("flightStatus").textContent = "待命";
     refreshRecord();
@@ -337,9 +341,15 @@
     } else if (w.type === 4) {
       // 5 · 旋转弹：能量球环绕机体，撞击敌人并撞毁敌弹。
       updateOrbs(dt);
-    } else {
+    } else if (w.type === 5) {
       // 6 · 火焰弹：短射程火舌，可穿透多个敌人并点燃它们持续灼烧。
       if (player.gunTimer <= 0) { player.gunTimer = 0.1 - lv * 0.005; player.shots++; fireFlame(player.x, player.y, lv, player.shots); sfx("flame"); }
+    } else if (w.type === 6) {
+      // 7 · 冰冻弹：冰晶弹命中后冻结减速敌人（含 Boss），碎裂时波及周围敌人。
+      if (player.gunTimer <= 0) { player.gunTimer = 0.4 - lv * 0.022; player.shots++; fireIce(player.x, player.y, lv, player.shots); sfx("ice"); }
+    } else {
+      // 8 · 雷电弹：瞬发落雷，自动击中最近目标并沿电弧连锁跳跃到附近敌人。
+      if (player.gunTimer <= 0 && fireLightning(player.x, player.y, lv)) { player.gunTimer = 0.4 - lv * 0.02; player.shots++; sfx("bolt"); }
     }
   }
   function firePulse(x, y, ship, lv) {
@@ -411,6 +421,54 @@
       pShots.push({ x: x + off, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 7 + lv * 0.7, damage: 1.0 + lv * 0.09, kind: "flame", pierce: true, life, maxLife: life, burn: 1.7 + lv * 0.2, burnDps: 2.0 + lv * 0.5, color: col });
     }
     sparks.push({ x, y: y - 24, vx: rand(-16, 16), vy: rand(-95, -50), life: .16, max: .16, size: rand(2.2, 3.6), color: "#ffb347", drag: 2 });
+  }
+  function fireIce(x, y, lv, n) {
+    // 7 · 冰冻弹：冰晶弹命中后冻结减速敌人（含 Boss），碎裂时波及周围敌人。
+    const count = 1 + Math.floor((lv - 1) / 2), col = WEAPONS[6].color, speed = 650, life = 0.62 + lv * 0.03, slowT = 1.8 + lv * 0.25;
+    for (let i = 0; i < count; i++) {
+      const k = i - (count - 1) / 2, a = k * 0.2 + (n % 2 ? 0.03 : -0.03);
+      pShots.push({ x: x + k * 12, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 6.5 + lv * 0.5, damage: 4.8 + lv * 0.32, kind: "ice", slowT, splash: 62, life, maxLife: life, color: col });
+    }
+  }
+  function freeze(e, t) { e.slowT = Math.max(e.slowT || 0, t); }
+  function boltFx(x1, y1, x2, y2, color, main) {
+    // 落雷电弧：从起点到目标的一条折线闪电，短暂停留后消散。
+    const pts = [{ x: x1, y: y1 }], segs = 6;
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs, off = rand(-1, 1) * (main ? 15 : 10);
+      pts.push({ x: x1 + (x2 - x1) * t + off + rand(-4, 4), y: y1 + (y2 - y1) * t + rand(-5, 5) });
+    }
+    pts.push({ x: x2, y: y2 });
+    bolts.push({ pts, life: 0.16, max: 0.16, color, thick: main ? 3 : 2.2 });
+    if (bolts.length > 60) bolts.splice(0, bolts.length - 60);
+  }
+  function fireLightning(x, y, lv) {
+    // 8 · 雷电弹：瞬发落雷，优先击中最近的目标，并沿电弧连锁跳跃到附近敌人（每跳衰减 35%）。
+    const col = WEAPONS[7].color, dmg = 4.7 + lv * 0.42, strikes = 1 + Math.floor((lv - 1) / 2), chain = 1 + Math.floor(lv / 2);
+    const pool = (state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies).filter(e => e.hp > 0 && e.y > -20 && e.y < y - 6 && Math.hypot(e.x - x, e.y - (y - 40)) < 500);
+    if (!pool.length) return false;
+    pool.sort((a, b) => ((a.x - x) ** 2 + (a.y - y) ** 2) - ((b.x - x) ** 2 + (b.y - y) ** 2));
+    const struck = new Set();
+    for (let i = 0; i < strikes; i++) {
+      let cur = pool.find(e => e.hp > 0 && !struck.has(e)) || pool[i % pool.length];
+      if (!cur || cur.hp <= 0) continue;
+      let fromX = x + rand(-10, 10), fromY = y - 26, mult = 1;
+      for (let j = 0; j <= chain; j++) {
+        damageEnemy(cur, dmg * mult, j === 0);
+        struck.add(cur);
+        boltFx(fromX, fromY, cur.x, cur.y, col, j === 0);
+        burst(cur.x, cur.y, 4, col, 110, 2.4, .22);
+        let next = null, best = 170 * 170;
+        for (const e of pool) {
+          if (e === cur || e.hp <= 0 || struck.has(e)) continue;
+          const d = (e.x - cur.x) ** 2 + (e.y - cur.y) ** 2;
+          if (d < best) { best = d; next = e; }
+        }
+        if (!next) break;
+        fromX = cur.x; fromY = cur.y; cur = next; mult *= 0.65;
+      }
+    }
+    return true;
   }
   const ORB_R = 18; // 旋转弹的判定与绘制半径（放大后更醒目、也更容易打到贴近的敌人）
   function orbPositions() {
@@ -487,6 +545,7 @@
     }
     for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.r += r.grow * dt; r.life -= dt; if (r.life <= 0) rings.splice(i, 1); }
     for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.life -= dt; f.y -= 30 * dt; if (f.life <= 0) floaters.splice(i, 1); }
+    for (let i = bolts.length - 1; i >= 0; i--) { bolts[i].life -= dt; if (bolts[i].life <= 0) bolts.splice(i, 1); }
   }
   function addScore(points, x, y, floating = true) {
     if (!Number.isFinite(points)) return;
@@ -601,17 +660,17 @@
     const roll = Math.random();
     let kind = null;
     if (e.kind === "heavy") {
-      if (roll < .44) kind = rollWeaponToken();
-      else if (roll < .54) kind = "power";
-      else if (roll < .64) kind = "shield";
-      else if (roll < .74) kind = "heal";
+      if (roll < .48) kind = rollWeaponToken();
+      else if (roll < .58) kind = "power";
+      else if (roll < .68) kind = "shield";
+      else if (roll < .78) kind = "heal";
       else if (roll < .96) kind = "gem";
     } else {
-      if (roll < .12) kind = rollWeaponToken();
-      else if (roll < .16) kind = "power";
-      else if (roll < .19) kind = "heal";
-      else if (roll < .22) kind = "shield";
-      else if (roll < .46) kind = "gem";
+      if (roll < .14) kind = rollWeaponToken();
+      else if (roll < .18) kind = "power";
+      else if (roll < .21) kind = "heal";
+      else if (roll < .24) kind = "shield";
+      else if (roll < .48) kind = "gem";
     }
     if (!kind) return;
     drops.push({ kind, x: clamp(e.x, 30, W - 30), y: e.y, vx: rand(-26, 26), vy: 92, r: kind === "gem" ? 10 : 15, t: rand(0, 6), magnet: false });
@@ -664,10 +723,13 @@
     for (let i = 0; i < spread; i++) enemyShoot(e, a + (i - (spread - 1) / 2) * .17, speed, r);
   }
   function updateBoss(b, dt) {
-    b.t += dt; b.spin += dt * b.spinDir;
+    // Boss 被冰冻弹命中后同样被冻结：移动、弹幕节奏与开火速度降到 55%。
+    b.slowT = Math.max(0, (b.slowT || 0) - dt);
+    const sdt = b.slowT > 0 ? dt * 0.55 : dt;
+    b.t += sdt; b.spin += dt * b.spinDir;
     b.x = W / 2 + Math.sin(b.t * (.55 + state.stage * .065)) * (112 + state.stage * 8);
     b.y = 157 + Math.sin(b.t * .8) * 10;
-    b.shotT -= dt;
+    b.shotT -= sdt;
     const cycle = (b.t % 8.7);
     const phase = b.hp / b.maxHp < .46 ? 1 : 0;
     const st = STAGES[state.stage];
@@ -740,6 +802,13 @@
             state.shake = Math.max(state.shake, 4);
           }
           pShots.splice(i, 1); state.shake = Math.max(state.shake, 3);
+        } else if (s.kind === "ice") {
+          damageEnemy(e, s.damage, true);
+          freeze(e, s.slowT);
+          burst(s.x, s.y, 6, s.color, 110, 2.4, .26); ring(s.x, s.y, 6, 120, .2, s.color);
+          // 冰晶碎裂：减速命中点周围的敌人（不造成伤害）。
+          for (const o of pool) if (o !== e && o.hp > 0 && o.y > -20 && hit(o, s, s.splash + o.r)) freeze(o, s.slowT * .6);
+          pShots.splice(i, 1);
         } else { damageEnemy(e, s.damage, true); pShots.splice(i, 1); }
         break;
       }
@@ -759,27 +828,30 @@
       const e = enemies[i];
       if (e.hp <= 0) { enemies.splice(i, 1); continue; }
       if (e.delay > 0) { e.delay -= dt; continue; }
-      e.t += dt;
+      // 被冰冻弹命中后进入冻结：移动与开火速度降到 45%，持续到 slowT 归零。
+      e.slowT = Math.max(0, (e.slowT || 0) - dt);
+      const sdt = e.slowT > 0 ? dt * 0.45 : dt;
+      e.t += sdt;
       const spd = state.stage * 7, fireGap = STAGES[state.stage].fireGap;
       if (e.kind === "scout") {
-        e.y += e.vy * dt; e.x = e.baseX + Math.sin(e.t * 1.75 + e.phase) * 34;
-        e.shotT -= dt; if (e.shotT <= 0 && e.y > 15 && e.y < H * .72) { aimedShot(e, 164 + spd, 1, 4); e.shotT = (rand(1.8, 2.6) - state.stage * .13) * fireGap; }
+        e.y += e.vy * sdt; e.x = e.baseX + Math.sin(e.t * 1.75 + e.phase) * 34;
+        e.shotT -= sdt; if (e.shotT <= 0 && e.y > 15 && e.y < H * .72) { aimedShot(e, 164 + spd, 1, 4); e.shotT = (rand(1.8, 2.6) - state.stage * .13) * fireGap; }
       } else if (e.kind === "viper") {
-        e.y += e.vy * dt; e.x = e.baseX + Math.sin(e.t * 1.55 + e.phase) * 36;
-        e.shotT -= dt; if (e.shotT <= 0 && e.y > 30 && e.y < H * .7) { aimedShot(e, 169 + spd, 3, 4.3); e.shotT = (rand(2.15, 2.7) - state.stage * .15) * fireGap; }
+        e.y += e.vy * sdt; e.x = e.baseX + Math.sin(e.t * 1.55 + e.phase) * 36;
+        e.shotT -= sdt; if (e.shotT <= 0 && e.y > 30 && e.y < H * .7) { aimedShot(e, 169 + spd, 3, 4.3); e.shotT = (rand(2.15, 2.7) - state.stage * .15) * fireGap; }
       } else if (e.kind === "heavy") {
-        if (e.t < 4.6) e.y += e.vy * dt; else { e.y += 15 * dt; }
+        if (e.t < 4.6) e.y += e.vy * sdt; else { e.y += 15 * sdt; }
         if (e.sweep) e.x = e.baseX + Math.sin(e.t * .85) * 37;
-        e.shotT -= dt;
+        e.shotT -= sdt;
         if (e.shotT <= 0 && e.y > 52 && e.y < H * .64) {
           if (e.sweep || state.stage % 2) fan(e, 3 + state.stage, .85 + state.stage * .12, 137 + spd, Math.PI / 2 + Math.sin(e.t * 1.3) * .5);
           else aimedShot(e, 167 + spd, 3, 4.2);
           e.shotT = (rand(2.15, 2.85) - state.stage * .1) * fireGap;
         }
       } else if (e.kind === "charger") {
-        e.y += e.vy * dt;
+        e.y += e.vy * sdt;
         if (e.t > 2.45 && e.t < 2.82) e.vx = (player.x - e.x) / .9;
-        if (e.t >= 2.82) { e.x = clamp(e.x + e.vx * dt, 20, W - 20); e.y += 270 * dt; }
+        if (e.t >= 2.82) { e.x = clamp(e.x + e.vx * sdt, 20, W - 20); e.y += 270 * sdt; }
       }
       if (e.y > H + 52 || e.x < -85 || e.x > W + 85) { enemies.splice(i, 1); continue; }
       if (hit(e, player, e.r + player.r - 2) && player.invuln <= 0) damageEnemy(e, 30, true);
@@ -974,6 +1046,14 @@
       poly([[0, 17], [-6, 3], [-13, -5], [-5, -2], [0, -17], [5, -2], [13, -5], [6, 3]], color);
       poly([[-4, -2], [0, -17], [0, 5], [-3, 7]], "#fff8c7"); ctx.fillStyle = "#eb754e"; ctx.fillRect(-3, -2, 6, 4);
     }
+    // 冻结中的敌人：半透明冰晶覆盖在机身上。
+    if (e.slowT > 0) {
+      ctx.globalAlpha = .46; ctx.fillStyle = "#9fe8ff";
+      ctx.beginPath(); ctx.moveTo(0, -e.r * 1.15); ctx.lineTo(e.r * .95, -e.r * .2); ctx.lineTo(e.r * .6, e.r * .95); ctx.lineTo(-e.r * .6, e.r * .95); ctx.lineTo(-e.r * .95, -e.r * .2); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = .9; ctx.strokeStyle = "#e2faff"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-e.r * .5, -e.r * .55); ctx.lineTo(e.r * .2, e.r * .1); ctx.lineTo(-e.r * .15, e.r * .55); ctx.moveTo(e.r * .5, -e.r * .4); ctx.lineTo(e.r * .2, e.r * .1); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     // 灼烧中的敌人：身上跳动的火苗，提示正在持续掉血。
     if (e.burn > 0) {
       const f = state.ticks % 8;
@@ -1014,6 +1094,14 @@
         ctx.fillStyle = "#ffa53c"; ctx.beginPath(); ctx.ellipse(0, -r * .22, r * .54, r * 1.08, 0, 0, TAU); ctx.fill();
         ctx.fillStyle = "#fff1b8"; ctx.beginPath(); ctx.ellipse(0, -r * .34, r * .25, r * .62, 0, 0, TAU); ctx.fill();
         ctx.globalCompositeOperation = "source-over";
+      } else if (s.kind === "ice") {
+        // 冰冻弹：浅蓝冰晶，沿飞行方向拉长并带冷光。
+        const r = s.r;
+        ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
+        glow(0, 0, r * 3.2, "#8fe3ff88");
+        poly([[0, -r * 1.75], [r * .8, -r * .1], [0, r * 1.35], [-r * .8, -r * .1]], "#e6fbff");
+        poly([[0, -r * 1.25], [r * .42, -r * .05], [0, r * .95], [-r * .42, -r * .05]], s.color);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(-r * .14, -r * .95, r * .28, r * 1.25);
       } else if (s.homing) {
         ctx.globalAlpha = 1;
         glow(0, 0, 28, s.color + "99");
@@ -1105,6 +1193,15 @@
     }
   }
   function drawEffects() {
+    // 落雷电弧：外层彩色辉光 + 内层白芯，随时间淡出。
+    for (const b of bolts) {
+      const a = clamp(b.life / b.max, 0, 1);
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ctx.beginPath(); b.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.globalAlpha = a * .8; ctx.strokeStyle = b.color; ctx.lineWidth = b.thick + 4; ctx.stroke();
+      ctx.globalAlpha = a; ctx.strokeStyle = "#f6f0ff"; ctx.lineWidth = b.thick * .7; ctx.stroke();
+      ctx.restore();
+    }
     for (const r of rings) { ctx.save(); ctx.globalAlpha = (r.life / r.max) * .75; ctx.strokeStyle = r.color; ctx.lineWidth = 1.5 + 3 * (r.life / r.max); ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke(); ctx.restore(); }
     for (const s of sparks) { const a = clamp(s.life / s.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = s.color; ctx.fillRect(s.x - s.size / 2, s.y - s.size / 2, s.size, s.size); }
     ctx.globalAlpha = 1;
@@ -1170,7 +1267,7 @@
   function syncHud(force = false) {
     const stage = STAGES[state.stage];
     // 只在真正变化的字段上重建 DOM，避免自动蓄力期间每帧刷新整块 HUD。
-    const wKey = player ? player.weapon.type + ":" + player.weapon.levels.join(",") : "0:1,1,1,1,1,1";
+    const wKey = player ? player.weapon.type + ":" + player.weapon.levels.join(",") : "0:1,1,1,1,1,1,1,1";
     const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, state.ship, wKey, state.boss ? (state.boss.entering ? "enter" : Math.ceil(state.boss.hp / state.boss.maxHp * 100)) : "-", state.mode].join("|");
     if (force || key !== lastHud) {
       lastHud = key;
@@ -1179,7 +1276,7 @@
         const type = player.weapon.type, levels = player.weapon.levels, spec = WEAPONS[type];
         $("weaponChip").style.setProperty("--wc", spec.color);
         $("weaponNum").textContent = spec.id; $("weaponName").textContent = spec.name; $("weaponLv").textContent = "Lv." + levels[type];
-        // 六列小格：每列是一种武器的独立等级，当前武器高亮。
+        // 八列小格：每列是一种武器的独立等级，当前武器高亮。
         $("weaponPips").innerHTML = WEAPONS.map((sp, i) => `<i class="${i === type ? "cur" : ""}" style="--wc:${sp.color}"><s>${sp.id}</s>${Array.from({ length: MAX_LV }, (_, k) => `<u class="${k < levels[i] ? "on" : ""}"></u>`).join("")}</i>`).join("");
         // 侧栏图鉴同步显示各武器等级与当前装备。
         WEAPONS.forEach((sp, i) => {
@@ -1283,6 +1380,6 @@
     update(dt); render(); requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
-  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES, WEAPONS, MAX_LV }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
+  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, bolts, SHIPS, STAGES, WEAPONS, MAX_LV }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
   requestAnimationFrame(frame);
 })();
