@@ -20,12 +20,18 @@
     { id: "bolt", name: "闪刃 · 02", en: "BOLT", desc: "高速轻装机", stats: [5, 2, 5, 3, 2], speed: 435, radius: 9, gun: "twin", cd: 0.1, power: 1, colors: ["#ffc76e", "#fff3c2", "#ba5f49", "#fff7dc"], glyph: "M21 2 25 10 32 19 32 30 26 26 24 32 19 39 18 32 16 26 10 30 10 19 17 10Z" },
     { id: "titan", name: "磐石 · 03", en: "TITAN", desc: "重装火力舰", stats: [2, 5, 2, 5, 5], speed: 300, radius: 16, gun: "heavy", cd: 0.18, power: 2, colors: ["#b8b1fa", "#e6e1ff", "#685397", "#ffc9c3"], glyph: "M21 3 24 11 28 12 31 21 36 27 34 33 29 31 26 37 16 37 13 31 8 33 6 27 11 21 14 12 18 11Z" }
   ];
+  // 每关独立的难度参数：hpScale 敌机血量倍率 / fireGap 敌机开火间隔倍率 /
+  // formationGap 编队间隔（秒） / bossSpeed 弹速倍率 / bossFan 扇形弹数增减 / bossGap Boss 开火间隔倍率 /
+  // respawnInvuln 受击重生后的无敌时间（秒）。第一关作为新手关明显更缓和，后三关保持原难度。
   const STAGES = [
-    { name: "晨曦外环", color: "#4ee4cf", deep: "#071a30", mid: "#103249", accent: "#154d59", enemy: "巡飞无人机", waves: 5, bossHp: 480 },
-    { name: "紫雾云廊", color: "#bf9dff", deep: "#15152e", mid: "#322c52", accent: "#4b355d", enemy: "紫电哨兵", waves: 6, bossHp: 730 },
-    { name: "琥珀陨带", color: "#ffd37f", deep: "#251a20", mid: "#503832", accent: "#694a36", enemy: "琥珀炮艇", waves: 6, bossHp: 950 },
-    { name: "赤曜核心", color: "#ff8e86", deep: "#251427", mid: "#4f2133", accent: "#782f3d", enemy: "赤曜护卫", waves: 5, bossHp: 1280 }
+    { name: "晨曦外环", color: "#4ee4cf", deep: "#071a30", mid: "#103249", accent: "#154d59", enemy: "巡飞无人机", waves: 5, bossHp: 320, hpScale: .8, fireGap: 1.5, formationGap: 1.7, bossSpeed: .8, bossFan: -2, bossGap: 1.4, respawnInvuln: 3.4 },
+    { name: "紫雾云廊", color: "#bf9dff", deep: "#15152e", mid: "#322c52", accent: "#4b355d", enemy: "紫电哨兵", waves: 6, bossHp: 730, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 },
+    { name: "琥珀陨带", color: "#ffd37f", deep: "#251a20", mid: "#503832", accent: "#694a36", enemy: "琥珀炮艇", waves: 6, bossHp: 950, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 },
+    { name: "赤曜核心", color: "#ff8e86", deep: "#251427", mid: "#4f2133", accent: "#782f3d", enemy: "赤曜护卫", waves: 5, bossHp: 1280, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 }
   ];
+  function stageHp(kind, bonus = 0) {
+    return Math.max(1, Math.round((ENEMIES[kind].hp + bonus) * STAGES[state.stage].hpScale));
+  }
   const BOSS_NAMES = ["铁幕 · 巡弋者", "双生 · 雷枢", "熔岩 · 铸星者", "赤曜 · 无冕旗舰"];
   const ENEMIES = {
     scout: { hp: 3, r: 13, score: 110, color: "#f9a3b5" },
@@ -373,7 +379,7 @@
       const waveCount = stage.waves;
       const current = Math.min(waveCount, Math.floor(t / 8.6) + 1);
       state.wave = current;
-      const next = Math.floor(t / 1.38);
+      const next = Math.floor(t / stage.formationGap);
       if (next !== state.sector) {
         state.sector = next;
         const form = next % waveCount;
@@ -395,22 +401,22 @@
   function spawnLine(kind, count, startX, endX, delay = .14, speed = 84) {
     for (let i = 0; i < count; i++) {
       const x = startX + (endX - startX) * (count > 1 ? i / (count - 1) : 0);
-      const spec = { kind, x, y: -44, delay: i * delay, hp: ENEMIES[kind].hp + Math.floor(state.stage * 1.8), t: 0, phase: i * .7, shotT: rand(.72, 1.5), vx: 0, vy: speed, baseX: x, fire: kind === "heavy" ? "fan" : "aim", r: ENEMIES[kind].r, spawnX: x, entered: false };
+      const spec = { kind, x, y: -44, delay: i * delay, hp: stageHp(kind, Math.floor(state.stage * 1.8)), t: 0, phase: i * .7, shotT: rand(.72, 1.5), vx: 0, vy: speed, baseX: x, fire: kind === "heavy" ? "fan" : "aim", r: ENEMIES[kind].r, spawnX: x, entered: false };
       enemies.push(spec);
     }
   }
   function spawnV(kind, count) {
     for (let i = 0; i < count; i++) {
       const off = i - (count - 1) / 2;
-      enemies.push({ kind, x: W / 2 + off * 49, y: -60 - Math.abs(off) * 38, hp: ENEMIES[kind].hp + Math.floor(state.stage * 1.7), r: ENEMIES[kind].r, t: 0, delay: 0, phase: i * .3, shotT: rand(.8, 1.9), vx: 0, vy: 79, baseX: W / 2 + off * 49, fire: "aim", entered: false });
+      enemies.push({ kind, x: W / 2 + off * 49, y: -60 - Math.abs(off) * 38, hp: stageHp(kind, Math.floor(state.stage * 1.7)), r: ENEMIES[kind].r, t: 0, delay: 0, phase: i * .3, shotT: rand(.8, 1.9), vx: 0, vy: 79, baseX: W / 2 + off * 49, fire: "aim", entered: false });
     }
   }
   function spawnSide() {
     const heavy = state.stage >= 1;
     for (let side of [-1, 1]) {
-      enemies.push({ kind: heavy ? "heavy" : "viper", x: side < 0 ? 45 : W - 45, y: -45, hp: ENEMIES[heavy ? "heavy" : "viper"].hp + state.stage * 2, r: ENEMIES[heavy ? "heavy" : "viper"].r, t: 0, delay: side < 0 ? 0 : .28, phase: 0, shotT: 1.2, vx: 0, vy: 95, baseX: side < 0 ? 78 : W - 78, fire: heavy ? "fan" : "aim", sweep: side, entered: false });
+      enemies.push({ kind: heavy ? "heavy" : "viper", x: side < 0 ? 45 : W - 45, y: -45, hp: stageHp(heavy ? "heavy" : "viper", state.stage * 2), r: ENEMIES[heavy ? "heavy" : "viper"].r, t: 0, delay: side < 0 ? 0 : .28, phase: 0, shotT: 1.2, vx: 0, vy: 95, baseX: side < 0 ? 78 : W - 78, fire: heavy ? "fan" : "aim", sweep: side, entered: false });
     }
-    for (let i = 0; i < 2; i++) enemies.push({ kind: "scout", x: W / 2 + (i ? 43 : -43), y: -110, hp: 3 + state.stage, r: 13, t: 0, delay: .9, phase: 1 + i * 2, shotT: 1.65, vx: 0, vy: 82, baseX: W / 2 + (i ? 43 : -43), fire: "aim", entered: false });
+    for (let i = 0; i < 2; i++) enemies.push({ kind: "scout", x: W / 2 + (i ? 43 : -43), y: -110, hp: stageHp("scout", state.stage), r: 13, t: 0, delay: .9, phase: 1 + i * 2, shotT: 1.65, vx: 0, vy: 82, baseX: W / 2 + (i ? 43 : -43), fire: "aim", entered: false });
   }
   function spawnBoss() {
     const s = STAGES[state.stage], hp = s.bossHp;
@@ -492,29 +498,30 @@
     b.shotT -= dt;
     const cycle = (b.t % 8.7);
     const phase = b.hp / b.maxHp < .46 ? 1 : 0;
+    const st = STAGES[state.stage];
     if (b.shotT <= 0) {
       if (cycle < 2.2) {
         // Sparse, aimed bursts that leave a readable dodge lane.
-        aimedShot(b, 175 + state.stage * 20, 3 + state.stage, 4.6);
-        b.shotT = phase ? .43 : .57;
+        aimedShot(b, (175 + state.stage * 20) * st.bossSpeed, 3 + state.stage, 4.6);
+        b.shotT = (phase ? .43 : .57) * st.bossGap;
       } else if (cycle < 5.4) {
         b.phase = (b.phase + 1) % 24;
-        const n = 7 + state.stage + phase;
-        fan(b, n, 1.5 + state.stage * .19, 154 + state.stage * 9, b.spin);
-        b.shotT = .6;
+        const n = Math.max(3, 7 + state.stage + phase + st.bossFan);
+        fan(b, n, 1.5 + state.stage * .19, (154 + state.stage * 9) * st.bossSpeed, b.spin);
+        b.shotT = .6 * st.bossGap;
       } else if (cycle < 6.55) {
-        aimedShot(b, 205 + state.stage * 14, 4 + state.stage * 2, 4.6);
-        b.shotT = .53;
+        aimedShot(b, (205 + state.stage * 14) * st.bossSpeed, 4 + state.stage * 2, 4.6);
+        b.shotT = .53 * st.bossGap;
       } else {
         if (b.shotT < -.75) {
-          fan(b, 12 + state.stage * 2, Math.PI * 1.72, 118 + state.stage * 6, b.t * 1.7);
-          b.shotT = .53;
+          fan(b, Math.max(6, 12 + state.stage * 2 + st.bossFan), Math.PI * 1.72, (118 + state.stage * 6) * st.bossSpeed, b.t * 1.7);
+          b.shotT = .53 * st.bossGap;
         }
       }
     }
     if (b.hp < b.maxHp * (.72 - (phase ? .3 : 0)) && state.bossSummon < 1 + phase * 2 + state.stage) {
       state.bossSummon++;
-      enemies.push({ kind: phase ? "scout" : "viper", x: rand(95, W - 95), y: -26, hp: 4 + state.stage * 2, r: 14, t: 0, delay: 0, phase: 0, shotT: 1.4, vx: 0, vy: 82, baseX: rand(95, W - 95), fire: "aim", entered: false });
+      enemies.push({ kind: phase ? "scout" : "viper", x: rand(95, W - 95), y: -26, hp: Math.max(1, Math.round((4 + state.stage * 2) * st.hpScale)), r: 14, t: 0, delay: 0, phase: 0, shotT: 1.4, vx: 0, vy: 82, baseX: rand(95, W - 95), fire: "aim", entered: false });
     }
   }
   function updateEntities(dt) {
@@ -555,13 +562,13 @@
       if (e.hp <= 0) { enemies.splice(i, 1); continue; }
       if (e.delay > 0) { e.delay -= dt; continue; }
       e.t += dt;
-      const spd = state.stage * 7;
+      const spd = state.stage * 7, fireGap = STAGES[state.stage].fireGap;
       if (e.kind === "scout") {
         e.y += e.vy * dt; e.x = e.baseX + Math.sin(e.t * 1.75 + e.phase) * 34;
-        e.shotT -= dt; if (e.shotT <= 0 && e.y > 15 && e.y < H * .72) { aimedShot(e, 164 + spd, 1, 4); e.shotT = rand(1.8, 2.6) - state.stage * .13; }
+        e.shotT -= dt; if (e.shotT <= 0 && e.y > 15 && e.y < H * .72) { aimedShot(e, 164 + spd, 1, 4); e.shotT = (rand(1.8, 2.6) - state.stage * .13) * fireGap; }
       } else if (e.kind === "viper") {
         e.y += e.vy * dt; e.x = e.baseX + Math.sin(e.t * 1.55 + e.phase) * 36;
-        e.shotT -= dt; if (e.shotT <= 0 && e.y > 30 && e.y < H * .7) { aimedShot(e, 169 + spd, 3, 4.3); e.shotT = rand(2.15, 2.7) - state.stage * .15; }
+        e.shotT -= dt; if (e.shotT <= 0 && e.y > 30 && e.y < H * .7) { aimedShot(e, 169 + spd, 3, 4.3); e.shotT = (rand(2.15, 2.7) - state.stage * .15) * fireGap; }
       } else if (e.kind === "heavy") {
         if (e.t < 4.6) e.y += e.vy * dt; else { e.y += 15 * dt; }
         if (e.sweep) e.x = e.baseX + Math.sin(e.t * .85) * 37;
@@ -569,7 +576,7 @@
         if (e.shotT <= 0 && e.y > 52 && e.y < H * .64) {
           if (e.sweep || state.stage % 2) fan(e, 3 + state.stage, .85 + state.stage * .12, 137 + spd, Math.PI / 2 + Math.sin(e.t * 1.3) * .5);
           else aimedShot(e, 167 + spd, 3, 4.2);
-          e.shotT = rand(2.15, 2.85) - state.stage * .1;
+          e.shotT = (rand(2.15, 2.85) - state.stage * .1) * fireGap;
         }
       } else if (e.kind === "charger") {
         e.y += e.vy * dt;
@@ -616,7 +623,7 @@
     burst(player.x, player.y, 27, "#ffce95", 275, 3, .64); burst(player.x, player.y, 16, "#fb657d", 185, 2.6, .47); ring(player.x, player.y, 12, 195, .4, "#ffc996");
     sfx("hurt");
     if (state.lives <= 0) { finishGame(false); return; }
-    player.x = W / 2; player.y = H - 114; player.invuln = 2.6; player.bombTimer = .7;
+    player.x = W / 2; player.y = H - 114; player.invuln = STAGES[state.stage].respawnInvuln; player.bombTimer = .7;
     for (let i = eShots.length - 1; i >= 0; i--) if (hit(eShots[i], player, 115)) { burst(eShots[i].x, eShots[i].y, 2, "#bdf5f0", 90, 2, .18); eShots.splice(i, 1); }
     setMessage("机体受损 · 剩余 " + state.lives + " 次", "#ffc6ae", 1.7);
   }
