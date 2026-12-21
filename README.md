@@ -1,0 +1,38 @@
+# pwm_game · 小游戏合集
+
+一些纯静态、零依赖、打开就能玩的小游戏。每个游戏一个子目录，互不干扰。
+
+## 游戏列表
+
+| 游戏 | 目录 | 简介 | 在线试玩 |
+| --- | --- | --- | --- |
+| 星穹突围 · Skybound | [`skybound/`](skybound/) | 竖版像素街机飞行射击：三架战机、四段空域、Boss 战、蓄力追踪弹 | [点此试玩](https://wbapp-jt1xkobngvc5qqikci3jn4.apps.workbuddy.host/?sharecode=SLHHIIGBKA) |
+
+## 怎么玩
+
+每个游戏都可以直接双击该目录下的 `index.html` 打开，不需要安装、不需要联网。
+
+也可以起一个本地服务器，在根目录运行：
+
+```bash
+python3 -m http.server 8000
+# 然后访问 http://localhost:8000/skybound/
+```
+
+## 目录结构
+
+```
+pwm_game/
+├── README.md          本文件（游戏索引）
+└── skybound/          星穹突围 · 竖版飞行射击
+    ├── index.html
+    ├── style.css
+    ├── game.js
+    └── readme.md      游戏详细说明（玩法、操作、兼容性）
+```
+
+## 新增游戏约定
+
+- 在根目录新建一个游戏子目录，例如 `snake/`、`tetris/`
+- 目录内放 `index.html`（入口）、`readme.md`（玩法说明），以及需要的脚本和样式
+- 在本文档的「游戏列表」表格里加一行
