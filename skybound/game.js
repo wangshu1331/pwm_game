@@ -48,7 +48,8 @@
     { id: 2, key: "scatter", name: "散弹", color: "#ffb45c", desc: "近距离扇形爆发 · 等级越高弹丸越多" },
     { id: 3, key: "laser", name: "激光", color: "#ff7fd0", desc: "持续光束穿透 · 等级越高光束越粗" },
     { id: 4, key: "missile", name: "追踪导弹", color: "#9dff8a", desc: "自动锁定并溅射爆炸 · 等级越高齐射越多" },
-    { id: 5, key: "orbit", name: "旋转弹", color: "#ffe36e", desc: "环绕机体的能量球 · 可撞毁敌弹" }
+    { id: 5, key: "orbit", name: "旋转弹", color: "#ffe36e", desc: "环绕机体的能量球 · 可撞毁敌弹" },
+    { id: 6, key: "flame", name: "火焰弹", color: "#ff7a3d", desc: "短射程火舌穿透 · 点燃敌人持续灼烧" }
   ];
   const pointer = { x: W / 2, y: H * 0.8 };
   const state = {
@@ -109,6 +110,7 @@
     if (name === "beam") tone(1180, 0.06, "sawtooth", 0.007, 820);
     if (name === "missile") tone(300, 0.09, "square", 0.014, 620);
     if (name === "orbit") tone(760, 0.05, "sine", 0.016, 520);
+    if (name === "flame") tone(190, 0.07, "sawtooth", 0.009, 70);
     if (name === "start") { tone(330, 0.12, "triangle", 0.05, 520); tone(520, 0.19, "triangle", 0.05, 990, 0.1); }
     if (name === "win") { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, "triangle", 0.075, f, i * 0.13)); }
   }
@@ -213,8 +215,8 @@
     Object.assign(state, { mode: "playing", score: 0, lives: 3, kills: 0, maxCombo: 0, combo: 0, comboTime: 0, wave: 1, stage: 0, stageTime: 0, stageStart: 0, sector: 0, bannerTime: 0, messageTime: 0, charge: 1, charging: false, chargeTime: 0, chargeReady: false, boss: null, bossSummon: 0, bossAnnounced: false, shake: 0, flash: 0, hitFreeze: 0, time: 0, scroll: 0 });
     enemies = []; pShots = []; eShots = []; drops = []; sparks = []; rings = []; floaters = [];
     drag = null; spawnScenery();
-    // levels 为五种武器各自独立的等级（索引 = 武器编号 - 1）；普通子弹（1 号脉冲弹）与道具弹分开计算。
-    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
+    // levels 为六种武器各自独立的等级（索引 = 武器编号 - 1）；普通子弹（1 号脉冲弹）与道具弹分开计算。
+    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
     for (const id of ["startScreen", "pauseScreen", "endScreen", "helpScreen"]) $(id).hidden = true;
     $("hud").setAttribute("aria-hidden", "false"); $("flightStatus").textContent = "飞行中";
     canvas.focus({ preventScroll: true });
@@ -332,9 +334,12 @@
     } else if (w.type === 3) {
       // 4 · 追踪导弹：高速出膛、自动锁定最近目标，命中后小范围溅射。
       if (player.gunTimer <= 0) { player.gunTimer = 0.5 - lv * 0.03; player.shots++; fireMissiles(player.x, player.y, lv, player.shots); sfx("missile"); }
-    } else {
+    } else if (w.type === 4) {
       // 5 · 旋转弹：能量球环绕机体，撞击敌人并撞毁敌弹。
       updateOrbs(dt);
+    } else {
+      // 6 · 火焰弹：短射程火舌，可穿透多个敌人并点燃它们持续灼烧。
+      if (player.gunTimer <= 0) { player.gunTimer = 0.1 - lv * 0.005; player.shots++; fireFlame(player.x, player.y, lv, player.shots); sfx("flame"); }
     }
   }
   function firePulse(x, y, ship, lv) {
@@ -396,6 +401,16 @@
       const a = baseA + (i - (count - 1) / 2) * 0.42 + (n % 2 ? 0.06 : -0.06);
       pShots.push({ x: x + off, y: y - 14, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 7, damage: dmg, kind: "missile", homing: true, splash: 46, life: 2.2, color: col, tx: tgt ? tgt.x : x + off, ty: tgt ? tgt.y : y - 320, targetId: tgt ? tgt.id : 0, turn: 10, accel: 1500, maxSpeed: 940 });
     }
+  }
+  function fireFlame(x, y, lv, n) {
+    // 6 · 火焰弹：短射程火舌，可穿透多个敌人并点燃它们持续灼烧（灼烧伤害与持续时间随等级提高）。
+    const count = 1 + Math.floor((lv - 1) / 2), speed = 640 + lv * 16, col = WEAPONS[5].color, life = 0.42 + lv * 0.028;
+    for (let i = 0; i < count; i++) {
+      const k = i - (count - 1) / 2, off = k * 11 + (n % 2 ? 3 : -3);
+      const a = k * (0.11 + lv * 0.015) + rand(-0.035, 0.035);
+      pShots.push({ x: x + off, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 7 + lv * 0.7, damage: 1.0 + lv * 0.09, kind: "flame", pierce: true, life, maxLife: life, burn: 1.7 + lv * 0.2, burnDps: 2.0 + lv * 0.5, color: col });
+    }
+    sparks.push({ x, y: y - 24, vx: rand(-16, 16), vy: rand(-95, -50), life: .16, max: .16, size: rand(2.2, 3.6), color: "#ffb347", drag: 2 });
   }
   const ORB_R = 18; // 旋转弹的判定与绘制半径（放大后更醒目、也更容易打到贴近的敌人）
   function orbPositions() {
@@ -577,26 +592,26 @@
     }
   }
   function rollWeaponToken() {
-    // 只掉落还没满级的武器道具；五种都满级时才允许掉任意编号（转为满级奖励分）。
-    const levels = player ? player.weapon.levels : null;
-    const pool = levels ? [0, 1, 2, 3, 4].filter(i => levels[i] < MAX_LV) : [0, 1, 2, 3, 4];
-    return "w" + (pick(pool.length ? pool : [0, 1, 2, 3, 4]) + 1);
+    // 只掉落还没满级的武器道具；全部满级时才允许掉任意编号（转为满级奖励分）。
+    const levels = player ? player.weapon.levels : null, all = WEAPONS.map((_, i) => i);
+    const pool = levels ? all.filter(i => levels[i] < MAX_LV) : all;
+    return "w" + (pick(pool.length ? pool : all) + 1);
   }
   function maybeDrop(e) {
     const roll = Math.random();
     let kind = null;
     if (e.kind === "heavy") {
-      if (roll < .4) kind = rollWeaponToken();
-      else if (roll < .5) kind = "power";
-      else if (roll < .6) kind = "shield";
-      else if (roll < .7) kind = "heal";
+      if (roll < .44) kind = rollWeaponToken();
+      else if (roll < .54) kind = "power";
+      else if (roll < .64) kind = "shield";
+      else if (roll < .74) kind = "heal";
       else if (roll < .96) kind = "gem";
     } else {
-      if (roll < .1) kind = rollWeaponToken();
-      else if (roll < .14) kind = "power";
-      else if (roll < .17) kind = "heal";
-      else if (roll < .2) kind = "shield";
-      else if (roll < .44) kind = "gem";
+      if (roll < .12) kind = rollWeaponToken();
+      else if (roll < .16) kind = "power";
+      else if (roll < .19) kind = "heal";
+      else if (roll < .22) kind = "shield";
+      else if (roll < .46) kind = "gem";
     }
     if (!kind) return;
     drops.push({ kind, x: clamp(e.x, 30, W - 30), y: e.y, vx: rand(-26, 26), vy: 92, r: kind === "gem" ? 10 : 15, t: rand(0, 6), magnet: false });
@@ -705,6 +720,16 @@
       const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies;
       for (const e of pool) {
         if (e.hp <= 0 || e.y < -20 || !hit(s, e, s.r + e.r)) continue;
+        if (s.kind === "flame") {
+          // 火焰弹穿透：同一团火舌对每个敌人只结算一次，并点燃它持续灼烧。
+          if (!s.hits) s.hits = [];
+          if (s.hits.includes(e)) continue;
+          s.hits.push(e);
+          damageEnemy(e, s.damage, false);
+          e.burn = Math.max(e.burn || 0, s.burn); e.burnDps = Math.max(e.burnDps || 0, s.burnDps);
+          burst(s.x, s.y, 2, "#ffb347", 60, 2.2, .2);
+          continue;
+        }
         if (s.homing) {
           damageEnemy(e, s.damage, true);
           burst(s.x, s.y, 12, s.color, 170, 3, .35); ring(s.x, s.y, 8, 180, .27, s.color);
@@ -718,6 +743,15 @@
         } else { damageEnemy(e, s.damage, true); pShots.splice(i, 1); }
         break;
       }
+    }
+
+    // 灼烧：被火焰弹点燃的敌人（含 Boss）持续掉血，身上不断冒出火星。
+    const burning = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies;
+    for (const e of burning) {
+      if (e.hp <= 0 || !(e.burn > 0)) continue;
+      e.burn -= dt;
+      damageEnemy(e, e.burnDps * dt, false);
+      if (Math.random() < dt * 24) sparks.push({ x: e.x + rand(-e.r * .7, e.r * .7), y: e.y + rand(-e.r * .5, e.r * .5), vx: rand(-16, 16), vy: rand(-80, -28), life: .3, max: .3, size: rand(1.6, 3), color: Math.random() < .5 ? "#ffb347" : "#ff6a3c", drag: 1.4 });
     }
 
     // Enemies and their attacks.
@@ -940,6 +974,15 @@
       poly([[0, 17], [-6, 3], [-13, -5], [-5, -2], [0, -17], [5, -2], [13, -5], [6, 3]], color);
       poly([[-4, -2], [0, -17], [0, 5], [-3, 7]], "#fff8c7"); ctx.fillStyle = "#eb754e"; ctx.fillRect(-3, -2, 6, 4);
     }
+    // 灼烧中的敌人：身上跳动的火苗，提示正在持续掉血。
+    if (e.burn > 0) {
+      const f = state.ticks % 8;
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = "#ff6a3c"; ctx.beginPath(); ctx.ellipse(-e.r * .34, -e.r * .3 - f * .6, e.r * .32, e.r * .66, .22, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#ffb347"; ctx.beginPath(); ctx.ellipse(e.r * .22, -e.r * .42 - f * .4, e.r * .24, e.r * .52, -.18, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#fff2bd"; ctx.beginPath(); ctx.ellipse(-e.r * .04, -e.r * .12, e.r * .15, e.r * .34, 0, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
     // Tiny hit bar only when wounded; heavy armor is easy to distinguish by silhouette.
     if (!e.boss && e.hp < ENEMIES[e.kind].hp && e.delay <= 0) { ctx.fillStyle = "#061325b5"; ctx.fillRect(-e.r, -e.r - 9, e.r * 2, 3); ctx.fillStyle = color; ctx.fillRect(-e.r, -e.r - 9, e.r * 2 * clamp(e.hp / ENEMIES[e.kind].hp, 0, 1), 3); }
     ctx.restore();
@@ -961,6 +1004,16 @@
         poly([[0, -12], [4, -2], [4, 7], [0, 11], [-4, 7], [-4, -2]], s.color);
         ctx.fillStyle = "#ffffff"; ctx.fillRect(-1.2, -9, 2.4, 7);
         ctx.fillStyle = "#ffd9a8"; ctx.fillRect(-2, 14, 4, 4 + (state.ticks % 4));
+      } else if (s.kind === "flame") {
+        // 火焰弹：橙红火舌沿飞行方向拉长，随剩余寿命收束，叠加发光更像火焰。
+        const k = clamp(s.life / (s.maxLife || .5), 0, 1), r = s.r * (0.5 + 0.5 * k);
+        ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
+        ctx.globalCompositeOperation = "lighter";
+        glow(0, 0, r * 3.4, "#ff7a3d88");
+        ctx.fillStyle = "#ff4f24"; ctx.beginPath(); ctx.ellipse(0, 0, r * .82, r * 1.55, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#ffa53c"; ctx.beginPath(); ctx.ellipse(0, -r * .22, r * .54, r * 1.08, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#fff1b8"; ctx.beginPath(); ctx.ellipse(0, -r * .34, r * .25, r * .62, 0, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
       } else if (s.homing) {
         ctx.globalAlpha = 1;
         glow(0, 0, 28, s.color + "99");
@@ -1117,7 +1170,7 @@
   function syncHud(force = false) {
     const stage = STAGES[state.stage];
     // 只在真正变化的字段上重建 DOM，避免自动蓄力期间每帧刷新整块 HUD。
-    const wKey = player ? player.weapon.type + ":" + player.weapon.levels.join(",") : "0:1,1,1,1,1";
+    const wKey = player ? player.weapon.type + ":" + player.weapon.levels.join(",") : "0:1,1,1,1,1,1";
     const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, state.ship, wKey, state.boss ? (state.boss.entering ? "enter" : Math.ceil(state.boss.hp / state.boss.maxHp * 100)) : "-", state.mode].join("|");
     if (force || key !== lastHud) {
       lastHud = key;
@@ -1126,7 +1179,7 @@
         const type = player.weapon.type, levels = player.weapon.levels, spec = WEAPONS[type];
         $("weaponChip").style.setProperty("--wc", spec.color);
         $("weaponNum").textContent = spec.id; $("weaponName").textContent = spec.name; $("weaponLv").textContent = "Lv." + levels[type];
-        // 五列小格：每列是一种武器的独立等级，当前武器高亮。
+        // 六列小格：每列是一种武器的独立等级，当前武器高亮。
         $("weaponPips").innerHTML = WEAPONS.map((sp, i) => `<i class="${i === type ? "cur" : ""}" style="--wc:${sp.color}"><s>${sp.id}</s>${Array.from({ length: MAX_LV }, (_, k) => `<u class="${k < levels[i] ? "on" : ""}"></u>`).join("")}</i>`).join("");
         // 侧栏图鉴同步显示各武器等级与当前装备。
         WEAPONS.forEach((sp, i) => {

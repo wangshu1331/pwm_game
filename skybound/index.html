@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#090e1c">
-  <meta name="description" content="星穹突围：离线可玩的原创竖版街机飞行射击游戏。三架战机，五种数字武器，四段空域，自动开火，闯过赤曜防线。">
+  <meta name="description" content="星穹突围：离线可玩的原创竖版街机飞行射击游戏。三架战机，六种数字武器，四段空域，自动开火，闯过赤曜防线。">
   <title>星穹突围 · 竖版飞行射击</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1223'/%3E%3Cpath d='M32 6 50 47 32 38 14 47z' fill='%2366f0dc'/%3E%3Cpath d='m32 6 0 32-10-4z' fill='%23fff'/%3E%3Cpath d='M18 47h28l-8 8h-12z' fill='%23ffbf68'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -39,13 +39,14 @@
           <div class="control-row"><div class="key-group"><kbd>P</kbd><kbd>Esc</kbd></div><div><b>暂停</b><small>触屏可拖动飞机</small></div></div>
         </div>
         <div class="weapon-card">
-          <div class="weapon-title"><span>数字道具 · 五种武器</span><em>NUMBER DROPS</em></div>
+          <div class="weapon-title"><span>数字道具 · 六种武器</span><em>NUMBER DROPS</em></div>
           <div class="weapon-list">
             <div class="weapon-item cur" id="witem0"><b style="--wc:#5fe9ff">1</b><span><strong>脉冲弹 <small class="wtag">普通子弹</small></strong><small>均衡连射 · 等级越高弹道越多</small></span><em class="wlv" id="wlv0">Lv.1</em></div>
             <div class="weapon-item" id="witem1"><b style="--wc:#ffb45c">2</b><span><strong>散弹</strong><small>近距扇形爆发 · 弹丸多、射程短</small></span><em class="wlv" id="wlv1">Lv.1</em></div>
             <div class="weapon-item" id="witem2"><b style="--wc:#ff7fd0">3</b><span><strong>激光</strong><small>持续光束穿透 · 等级越高光束越粗</small></span><em class="wlv" id="wlv2">Lv.1</em></div>
             <div class="weapon-item" id="witem3"><b style="--wc:#9dff8a">4</b><span><strong>追踪导弹</strong><small>自动锁定 · 命中后溅射爆炸</small></span><em class="wlv" id="wlv3">Lv.1</em></div>
             <div class="weapon-item" id="witem4"><b style="--wc:#ffe36e">5</b><span><strong>旋转弹</strong><small>环绕机体旋转 · 可撞毁敌弹</small></span><em class="wlv" id="wlv4">Lv.1</em></div>
+            <div class="weapon-item" id="witem5"><b style="--wc:#ff7a3d">6</b><span><strong>火焰弹</strong><small>短射程火舌穿透 · 点燃持续灼烧</small></span><em class="wlv" id="wlv5">Lv.1</em></div>
           </div>
           <p class="weapon-note">数字道具等级各自独立：每吃一个对应编号，该武器就升 1 级并换装（最高 Lv.5），换枪不会带走等级。粉色「+」只升级普通子弹（1 号脉冲弹）。受击时当前武器掉 1 级。</p>
         </div>
@@ -61,7 +62,7 @@
             <div class="hud" id="hud" aria-hidden="true">
               <div class="hud-top"><div><small>SCORE / 得分</small><strong id="score">000000</strong></div><div class="hud-center"><span class="sector-pill" id="stageLabel">01 / 04 · 晨曦外环</span><em id="comboLabel"></em></div><div class="hud-right"><small>BEST / 最高</small><strong id="best">000000</strong></div></div>
               <div class="boss-hud" id="bossHud"><div><span id="bossName">赤曜旗舰</span><b id="bossPct">100%</b></div><div class="boss-bar"><i id="bossFill"></i></div></div>
-              <div class="hud-bottom"><div class="lives" id="lives" aria-label="剩余生命"></div><div class="weapon-chip" id="weaponChip" title="当前武器"><b id="weaponNum">1</b><span class="weapon-copy"><em id="weaponName">脉冲弹</em><small id="weaponLv">Lv.1</small></span><span class="weapon-arsenal" id="weaponPips" aria-hidden="true"><i class="cur" style="--wc:#5fe9ff"><s>1</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ffb45c"><s>2</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ff7fd0"><s>3</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#9dff8a"><s>4</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ffe36e"><s>5</s><u class="on"></u><u></u><u></u><u></u><u></u></i></span></div><div class="charge-meter"><div class="charge-label"><span>超载</span><b id="chargeText">READY</b></div><div class="charge-track"><i id="chargeFill"></i></div></div></div>
+              <div class="hud-bottom"><div class="lives" id="lives" aria-label="剩余生命"></div><div class="weapon-chip" id="weaponChip" title="当前武器"><b id="weaponNum">1</b><span class="weapon-copy"><em id="weaponName">脉冲弹</em><small id="weaponLv">Lv.1</small></span><span class="weapon-arsenal" id="weaponPips" aria-hidden="true"><i class="cur" style="--wc:#5fe9ff"><s>1</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ffb45c"><s>2</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ff7fd0"><s>3</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#9dff8a"><s>4</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ffe36e"><s>5</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ff7a3d"><s>6</s><u class="on"></u><u></u><u></u><u></u><u></u></i></span></div><div class="charge-meter"><div class="charge-label"><span>超载</span><b id="chargeText">READY</b></div><div class="charge-track"><i id="chargeFill"></i></div></div></div>
             </div>
 
             <div class="overlay menu-overlay" id="startScreen">
@@ -72,7 +73,7 @@
                 <div class="menu-art" aria-hidden="true">
                   <svg viewBox="0 0 310 164"><defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#42dfd0" stop-opacity="0"/><stop offset="1" stop-color="#42dfd0" stop-opacity=".24"/></linearGradient></defs><circle cx="155" cy="82" r="68" fill="none" stroke="#559eaf" stroke-opacity=".21"/><circle cx="155" cy="82" r="49" fill="none" stroke="#559eaf" stroke-opacity=".25" stroke-dasharray="4 7"/><circle cx="155" cy="82" r="31" fill="none" stroke="#559eaf" stroke-opacity=".24"/><path d="M18 155h274M47 8h216" stroke="#70c4c0" stroke-opacity=".27"/><path d="M155 82 45 7a146 146 0 0 1 69-1z" fill="url(#sweep)"/><path d="M28 120 46 93l13 12 12-21 9 5m149 15 23-30 8 16 14-17 12 15" fill="none" stroke="#46798a" stroke-width="1.3"/><g class="menu-ship" transform="translate(155 82)"><g class="menu-ship-art"><path d="m0-47 8 24 34 30-4 13-30-8-5 20-10-1-4-13-7 4-3 19-5-4-1-18-7-3-5 13-8-3 1-20-27 4-5-13 35-32z" fill="#61ecd9"/><path d="m0-47 3 61-10-9-6-12z" fill="#f1ffff"/><path d="M-25 35h50l-10 19h-28z" fill="#ffba6c"/><path d="m-16 43 16 10 16-10 4 16H-21z" fill="#fff4bd"/><path d="m0-29 7 25-7 21-7-21z" fill="#136b83"/><path d="M-34 7h68l-3 8H-36z" fill="#1daeaa"/></g></g><circle cx="74" cy="46" r="1.5" fill="#fff6bf"/><circle cx="226" cy="32" r="2" fill="#69f0dc"/><circle cx="249" cy="63" r="1" fill="#fff"/><circle cx="96" cy="116" r="1" fill="#fff"/></svg>
                 </div>
-                <div class="menu-meta"><span>三架战机</span><b>·</b><span>五种武器</span><b>·</b><span>四段空域</span><b>·</b><span>赤曜 Boss</span></div>
+                <div class="menu-meta"><span>三架战机</span><b>·</b><span>六种武器</span><b>·</b><span>四段空域</span><b>·</b><span>赤曜 Boss</span></div>
                 <button class="primary-button" id="startButton" type="button"><span>开始出击</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-5 14-3-6z" fill="currentColor"/></svg><kbd>ENTER</kbd></button>
                 <p class="menu-footnote">不用下载 · 不用联网 · 支持键盘与触屏</p>
               </div>
@@ -101,7 +102,7 @@
                 <small class="modal-eyebrow">FLIGHT MANUAL</small><h2>飞行手册</h2>
                 <div class="help-line"><kbd>W A S D</kbd> / 方向键 <span>移动战机，可斜向飞行</span></div>
                 <div class="help-line"><kbd>AUTO</kbd> <span>主炮自动连射，追踪弹自动蓄力后发射，不需要按键开火</span></div>
-                <div class="help-line"><kbd>1-5</kbd> <span>数字道具即武器：1 脉冲弹（普通子弹）/ 2 散弹 / 3 激光 / 4 追踪导弹 / 5 旋转弹。五种武器等级各自独立，每吃一个对应编号就升 1 级并换装，最高 Lv.5</span></div>
+                <div class="help-line"><kbd>1-6</kbd> <span>数字道具即武器：1 脉冲弹（普通子弹）/ 2 散弹 / 3 激光 / 4 追踪导弹 / 5 旋转弹 / 6 火焰弹。六种武器等级各自独立，每吃一个对应编号就升 1 级并换装，最高 Lv.5</span></div>
                 <div class="help-line"><kbd>+</kbd> <span>粉色「+」道具只升级普通子弹（1 号脉冲弹），与道具弹等级分开计算</span></div>
                 <div class="help-line"><kbd>K</kbd> / <kbd>Shift</kbd> <span>释放超载冲击，清空敌弹并伤害附近敌机</span></div>
                 <div class="help-line"><kbd>P</kbd> / <kbd>Esc</kbd> <span>暂停；<kbd>M</kbd> 开关音效</span></div>
