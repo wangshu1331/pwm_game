@@ -53,6 +53,8 @@
     { id: 7, key: "ice", name: "冰冻弹", color: "#8fe3ff", desc: "雪花冰晶冻结 · 冰壳包裹敌人与 Boss" },
     { id: 8, key: "thunder", name: "雷电弹", color: "#c39bff", desc: "瞬发落雷 · 沿电弧连锁多个敌人" }
   ];
+  // 四关 Boss 像素图（boss-art.js 内嵌 data URL，离线可用）；图片未就绪时回退到程序化绘制。
+  const BOSS_IMG = (window.SKYBOUND_BOSS_ART || []).map(src => { const im = new Image(); im.src = src; return im; });
   const pointer = { x: W / 2, y: H * 0.8 };
   const state = {
     mode: "menu", ship: 0, muted: false, pausedByHelp: false,
@@ -1021,6 +1023,17 @@
     const x = e.x, y = e.y, t = e.t, frame = (t * 5) % 2 > 1 ? 1 : 0;
     ctx.save(); ctx.translate(x, y); ctx.rotate(e.kind === "charger" ? Math.sin(t * 8) * .035 : 0);
     if (e.kind === "boss") {
+      const art = BOSS_IMG[state.stage % (BOSS_IMG.length || 1)];
+      if (art && art.complete && art.naturalWidth) {
+        // 使用对应关卡的像素 Boss 贴图：保留底影、呼吸核心与残血护盾，其余程序化细节由贴图承担。
+        glow(0, 6, 112, color + "3a");
+        ctx.fillStyle = "#04101da6"; ctx.beginPath(); ctx.ellipse(2, 8, 66, 48, 0, 0, TAU); ctx.fill();
+        const bob = Math.sin(t * 1.6) * 2;
+        ctx.drawImage(art, -82, -82 + bob, 164, 164);
+        const pulse = .5 + .5 * Math.sin(t * 3);
+        ctx.globalAlpha = .25 + pulse * .22; glow(0, -2, 26, color + "88"); ctx.globalAlpha = 1;
+        if (e.hp < e.maxHp * .46) { ctx.globalAlpha = .24 + .16 * Math.sin(t * 7); ctx.strokeStyle = "#ffc2a7"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 66, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+      } else {
       glow(0, 10, 128, color + "30");
       ctx.fillStyle = "#04101da6"; ctx.beginPath(); ctx.ellipse(2, 8, 71, 53, 0, 0, TAU); ctx.fill();
       // Twin armored nacelles with independently animated engine exhausts.
@@ -1053,6 +1066,7 @@
       poly([[-6, 34], [0, 27], [6, 34], [0, 39]], "#ffb571");
       // Weak-point shields flicker with phase changes.
       if (e.hp < e.maxHp * .46) { ctx.globalAlpha = .24 + .16 * Math.sin(t * 7); ctx.strokeStyle = "#ffc2a7"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 66, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+      }
     } else if (e.kind === "scout") {
       ctx.fillStyle = "#020e20aa"; ctx.beginPath(); ctx.ellipse(1, 4, 23, 14, 0, 0, TAU); ctx.fill();
       poly([[-19, -4], [-7, -9], [0, -18], [7, -9], [19, -4], [12, 7], [5, 4], [3, 14], [-3, 14], [-5, 4], [-12, 7]], "#81516b");
@@ -1473,6 +1487,6 @@
     update(dt); render(); requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
-  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, bolts, SHIPS, STAGES, WEAPONS, MAX_LV }), orbLayout: () => orbPositions(), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
+  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, bolts, SHIPS, STAGES, WEAPONS, MAX_LV, BOSS_IMG }), orbLayout: () => orbPositions(), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
   requestAnimationFrame(frame);
 })();
