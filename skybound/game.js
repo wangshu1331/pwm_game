@@ -10,10 +10,11 @@
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (a) => a[(Math.random() * a.length) | 0];
   const ease = (t) => 1 - (1 - t) ** 3;
   const hit = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
   const angleTo = (x, y, tx, ty) => Math.atan2(ty - y, tx - x);
-  const fmt = (v) => Math.floor(v).toLocaleString("en-US").padStart(6, "0");
+  const fmt = (v) => Math.floor(v).toLocaleString("en-US");
 
   const SHIPS = [
     { id: "falcon", name: "游隼 · 01", en: "FALCON", desc: "均衡多用途", stats: [4, 4, 3, 4, 3], speed: 365, radius: 12, gun: "spread", cd: 0.135, power: 1, colors: ["#45ead4", "#b0fff4", "#176482", "#ffe1a1"], glyph: "M21 2 25 12 33 19 34 26 28 24 26 31 29 35 24 37 22 34 20 34 18 37 13 35 16 31 14 24 8 26 9 19 17 12Z" },
@@ -24,7 +25,7 @@
   // formationGap 编队间隔（秒） / bossSpeed 弹速倍率 / bossFan 扇形弹数增减 / bossGap Boss 开火间隔倍率 /
   // respawnInvuln 受击重生后的无敌时间（秒）。第一关作为新手关明显更缓和，后三关保持原难度。
   const STAGES = [
-    { name: "晨曦外环", color: "#4ee4cf", deep: "#071a30", mid: "#103249", accent: "#154d59", enemy: "巡飞无人机", waves: 5, bossHp: 320, hpScale: .8, fireGap: 1.5, formationGap: 1.7, bossSpeed: .8, bossFan: -2, bossGap: 1.4, respawnInvuln: 3.4 },
+    { name: "晨曦外环", color: "#4ee4cf", deep: "#071a30", mid: "#103249", accent: "#154d59", enemy: "巡飞无人机", waves: 5, bossHp: 240, hpScale: .65, fireGap: 1.9, formationGap: 2.0, bossSpeed: .7, bossFan: -3, bossGap: 1.7, respawnInvuln: 4.0 },
     { name: "紫雾云廊", color: "#bf9dff", deep: "#15152e", mid: "#322c52", accent: "#4b355d", enemy: "紫电哨兵", waves: 6, bossHp: 730, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 },
     { name: "琥珀陨带", color: "#ffd37f", deep: "#251a20", mid: "#503832", accent: "#694a36", enemy: "琥珀炮艇", waves: 6, bossHp: 950, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 },
     { name: "赤曜核心", color: "#ff8e86", deep: "#251427", mid: "#4f2133", accent: "#782f3d", enemy: "赤曜护卫", waves: 5, bossHp: 1280, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 }
@@ -50,7 +51,7 @@
   };
   let player, enemies = [], pShots = [], eShots = [], drops = [], sparks = [], rings = [], floaters = [], stars = [], scenery = [];
   let idSeq = 0;
-  let lastHud = "";
+  let lastHud = "", lastLivesKey = "", lastBombPct = -1;
   let drag = null;
   try {
     const saved = JSON.parse(localStorage.getItem("skybound-record-v1") || "{}");
@@ -276,19 +277,26 @@
     player.x = clamp(player.x, 22, W - 22); player.y = clamp(player.y, 76, H - 35);
     player.invuln = Math.max(0, player.invuln - dt); player.bombTimer = Math.max(0, player.bombTimer - dt);
     player.gunTimer = Math.max(0, player.gunTimer - dt);
-    const firing = state.charging || keys.get("j") || keys.get(" ") || keys.get("k");
-    if (firing && player.gunTimer <= 0 && state.hitFreeze <= 0) {
-      player.gunTimer = ship.cd * (state.charging ? .86 : 1); player.shots++;
+    // 主炮自动连射，不需要按任何键；追踪弹自动蓄力，蓄满即自动发射。
+    if (player.gunTimer <= 0 && state.hitFreeze <= 0) {
+      player.gunTimer = ship.cd; player.shots++;
       fireGun(player.x, player.y, ship, player.shots);
       sfx("shoot");
     }
-    if (state.charging) {
-      state.chargeTime += dt;
-      state.charge = Math.min(1, state.chargeTime / .73);
-      if (state.chargeTime >= .73) { state.chargeTime = .73; if (!state.chargeReady) { state.chargeReady = true; sfx("charge"); } }
+    state.charging = true;
+    state.chargeTime += dt;
+    state.charge = Math.min(1, state.chargeTime / CHARGE_TIME);
+    if (state.chargeTime >= CHARGE_TIME) {
+      state.chargeTime = 0; state.charge = 0;
+      fireNova();
     }
     updateWaves(dt);
     updateEntities(dt);
+    // Boss 击坠后的短暂爆炸停顿也走游戏时钟：暂停或切后台时不会丢失结算，避免卡关。
+    if (state.boss && state.boss.dead) {
+      state.boss.deadT -= dt;
+      if (state.boss.deadT <= 0) stageCleared();
+    }
     if (state.mode === "playing" && state.lives <= 0) finishGame(false);
     syncHud();
   }
@@ -306,26 +314,18 @@
       if (n % 4 === 0) add(0, 0, "side", 1.1);
     }
   }
-  function beginCharge() {
-    if (state.mode !== "playing" || state.charging) return;
-    state.charging = true; state.chargeTime = 0; state.chargeReady = false; state.charge = 0;
-  }
-  function releaseCharge() {
-    if (!state.charging || state.mode !== "playing") return;
-    const p = state.chargeTime / .73;
-    state.charging = false; state.charge = 1; state.chargeReady = false; state.chargeTime = 0;
-    if (p >= .88) {
-      let target = nearestTarget(player.x, player.y - 50, 1300);
-      let tx = player.x, ty = player.y - 480;
-      if (target) { tx = target.x; ty = target.y; } else {
-        let gap = Infinity;
-        for (const e of enemies) if (e.y < player.y && Math.abs(e.x - player.x) < gap) { gap = Math.abs(e.x - player.x); tx = e.x; ty = e.y; }
-      }
-      const dmg = (state.ship === 2 ? 3.4 : 2.8);
-      pShots.push({ x: player.x, y: player.y - 23, vx: 0, vy: -180, tx, ty, r: 8, damage: dmg, kind: "nova", homing: true, life: 1.4, color: SHIPS[state.ship].colors[0] });
-      ring(player.x, player.y, 12, 70, .28, SHIPS[state.ship].colors[0]);
-      state.shake = 2; sfx("charge");
+  const CHARGE_TIME = 1.5; // 追踪弹自动蓄力周期（秒）
+  function fireNova() {
+    let target = nearestTarget(player.x, player.y - 50, 1300);
+    let tx = player.x, ty = player.y - 480;
+    if (target) { tx = target.x; ty = target.y; } else {
+      let gap = Infinity;
+      for (const e of enemies) if (e.y < player.y && Math.abs(e.x - player.x) < gap) { gap = Math.abs(e.x - player.x); tx = e.x; ty = e.y; }
     }
+    const dmg = (state.ship === 2 ? 3.4 : 2.8);
+    pShots.push({ x: player.x, y: player.y - 23, vx: 0, vy: -180, tx, ty, r: 8, damage: dmg, kind: "nova", homing: true, life: 1.4, color: SHIPS[state.ship].colors[0] });
+    ring(player.x, player.y, 12, 70, .28, SHIPS[state.ship].colors[0]);
+    state.shake = 2; sfx("charge");
   }
   function nearestTarget(x, y, range) {
     let best = null, bestD = range * range;
@@ -351,6 +351,7 @@
       const a = rand(0, TAU), v = speed * rand(.18, 1.05), t = life * rand(.45, 1);
       sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: t, max: t, size: size * rand(.5, 1.45), color, drag: 3.2 });
     }
+    if (sparks.length > 700) sparks.splice(0, sparks.length - 700);
   }
   function updateParticles(dt) {
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -361,13 +362,15 @@
     for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.life -= dt; f.y -= 30 * dt; if (f.life <= 0) floaters.splice(i, 1); }
   }
   function addScore(points, x, y, floating = true) {
+    if (!Number.isFinite(points)) return;
     state.score += Math.floor(points);
     if (floating) floaters.push({ x, y, text: "+" + Math.floor(points), life: .7, max: .7, color: "#d9fff5" });
   }
   function comboKill(e) {
     state.combo = state.comboTime > 0 ? state.combo + 1 : 1; state.comboTime = 2.65;
     const mult = 1 + Math.min(4, Math.floor(state.combo / 6) * .25);
-    addScore(e.score * mult, e.x, e.y - 6); state.kills++;
+    const base = e.score ?? ENEMIES[e.kind]?.score ?? 100;
+    addScore(base * mult, e.x, e.y - 6); state.kills++;
     if (state.combo > state.maxCombo) state.maxCombo = state.combo;
   }
 
@@ -383,12 +386,12 @@
       if (next !== state.sector) {
         state.sector = next;
         const form = next % waveCount;
-        if (form === 0) spawnLine("scout", Math.min(5, 3 + Math.floor(state.stage / 2)), 92, .51);
-        else if (form === 1) spawnV("viper", 5);
-        else if (form === 2) spawnLine("heavy", Math.min(4, 2 + Math.floor(state.stage / 2)), 110, .75);
+        if (form === 0) spawnLine("scout", Math.min(5, 3 + Math.floor(state.stage / 2)), 92, W - 92, .14);
+        else if (form === 1) spawnV("viper", state.stage === 0 ? 4 : 5);
+        else if (form === 2) spawnLine("heavy", Math.min(4, 2 + Math.floor(state.stage / 2)), 110, W - 110, .45);
         else if (form === 3) spawnSide();
-        else if (form === 4) spawnV("scout", 7);
-        else spawnLine("charger", 4, 87, .81);
+        else if (form === 4) spawnV("scout", state.stage === 0 ? 5 : 7);
+        else spawnLine("charger", 4, 87, W - 87, .35);
       }
       if (t >= waveCount * 8.6 + .4 && enemies.length < 2) spawnBoss();
     } else if (state.boss.entering) {
@@ -401,22 +404,22 @@
   function spawnLine(kind, count, startX, endX, delay = .14, speed = 84) {
     for (let i = 0; i < count; i++) {
       const x = startX + (endX - startX) * (count > 1 ? i / (count - 1) : 0);
-      const spec = { kind, x, y: -44, delay: i * delay, hp: stageHp(kind, Math.floor(state.stage * 1.8)), t: 0, phase: i * .7, shotT: rand(.72, 1.5), vx: 0, vy: speed, baseX: x, fire: kind === "heavy" ? "fan" : "aim", r: ENEMIES[kind].r, spawnX: x, entered: false };
+      const spec = { kind, score: ENEMIES[kind].score, x, y: -44, delay: i * delay, hp: stageHp(kind, Math.floor(state.stage * 1.8)), t: 0, phase: i * .7, shotT: rand(.72, 1.5), vx: 0, vy: speed, baseX: x, fire: kind === "heavy" ? "fan" : "aim", r: ENEMIES[kind].r, spawnX: x, entered: false };
       enemies.push(spec);
     }
   }
   function spawnV(kind, count) {
     for (let i = 0; i < count; i++) {
       const off = i - (count - 1) / 2;
-      enemies.push({ kind, x: W / 2 + off * 49, y: -60 - Math.abs(off) * 38, hp: stageHp(kind, Math.floor(state.stage * 1.7)), r: ENEMIES[kind].r, t: 0, delay: 0, phase: i * .3, shotT: rand(.8, 1.9), vx: 0, vy: 79, baseX: W / 2 + off * 49, fire: "aim", entered: false });
+      enemies.push({ kind, score: ENEMIES[kind].score, x: W / 2 + off * 49, y: -60 - Math.abs(off) * 38, hp: stageHp(kind, Math.floor(state.stage * 1.7)), r: ENEMIES[kind].r, t: 0, delay: 0, phase: i * .3, shotT: rand(.8, 1.9), vx: 0, vy: 79, baseX: W / 2 + off * 49, fire: "aim", entered: false });
     }
   }
   function spawnSide() {
     const heavy = state.stage >= 1;
     for (let side of [-1, 1]) {
-      enemies.push({ kind: heavy ? "heavy" : "viper", x: side < 0 ? 45 : W - 45, y: -45, hp: stageHp(heavy ? "heavy" : "viper", state.stage * 2), r: ENEMIES[heavy ? "heavy" : "viper"].r, t: 0, delay: side < 0 ? 0 : .28, phase: 0, shotT: 1.2, vx: 0, vy: 95, baseX: side < 0 ? 78 : W - 78, fire: heavy ? "fan" : "aim", sweep: side, entered: false });
+      enemies.push({ kind: heavy ? "heavy" : "viper", score: ENEMIES[heavy ? "heavy" : "viper"].score, x: side < 0 ? 45 : W - 45, y: -45, hp: stageHp(heavy ? "heavy" : "viper", state.stage * 2), r: ENEMIES[heavy ? "heavy" : "viper"].r, t: 0, delay: side < 0 ? 0 : .28, phase: 0, shotT: 1.2, vx: 0, vy: 95, baseX: side < 0 ? 78 : W - 78, fire: heavy ? "fan" : "aim", sweep: side, entered: false });
     }
-    for (let i = 0; i < 2; i++) enemies.push({ kind: "scout", x: W / 2 + (i ? 43 : -43), y: -110, hp: stageHp("scout", state.stage), r: 13, t: 0, delay: .9, phase: 1 + i * 2, shotT: 1.65, vx: 0, vy: 82, baseX: W / 2 + (i ? 43 : -43), fire: "aim", entered: false });
+    for (let i = 0; i < 2; i++) enemies.push({ kind: "scout", score: ENEMIES.scout.score, x: W / 2 + (i ? 43 : -43), y: -110, hp: stageHp("scout", state.stage), r: 13, t: 0, delay: .9, phase: 1 + i * 2, shotT: 1.65, vx: 0, vy: 82, baseX: W / 2 + (i ? 43 : -43), fire: "aim", entered: false });
   }
   function spawnBoss() {
     const s = STAGES[state.stage], hp = s.bossHp;
@@ -452,7 +455,7 @@
     if (e.boss) {
       const color = STAGES[state.stage].color;
       state.shake = 22; state.flash = .68; burst(e.x, e.y, 45, color, 275, 3.2, .76); burst(e.x, e.y, 22, "#fff1c4", 190, 3, .58); ring(e.x, e.y, 36, 320, .66, color);
-      e.dead = true; sfx("bigpop"); setTimeout(() => { if (state.boss === e && state.mode === "playing") stageCleared(); }, 360);
+      e.dead = true; e.deadT = .36; sfx("bigpop");
     } else {
       e.dead = true; comboKill(e);
       burst(e.x, e.y, e.kind === "heavy" ? 15 : 9, ENEMIES[e.kind].color, 180, 2.9, .5);
@@ -631,7 +634,20 @@
   // ---- Rendering --------------------------------------------------------------------------------
   function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
   function poly(points, color) { ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]); for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); }
-  function glow(x, y, r, color) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, "#0000"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+  // 光晕预渲染成小贴图缓存起来：弹幕上百颗时每帧 drawImage，比逐颗创建径向渐变快得多。
+  const glowCache = new Map();
+  function glowSprite(color) {
+    let c = glowCache.get(color);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = c.height = 64;
+      const g = c.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, color); grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+      glowCache.set(color, c);
+    }
+    return c;
+  }
+  function glow(x, y, r, color) { ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2); }
   function background() {
     const s = STAGES[state.stage], t = state.time;
     const g = ctx.createLinearGradient(0, 0, W, H);
@@ -839,12 +855,12 @@
       ctx.strokeStyle = "#9ab8cc4d"; ctx.lineWidth = 1; ctx.stroke();
       ctx.fillStyle = state.messageColor || "#fff1ca"; ctx.fillText(text, W / 2, 583);
     }
-    if (state.charging && state.mode === "playing") {
-      const a = Math.atan2(-player.y, 0) + 0;
+    if (state.mode === "playing") {
+      // 自动蓄力环：细一圈，满了变金色，随后自动发射追踪弹。
+      const p = Math.min(1, state.chargeTime / CHARGE_TIME);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = "#051727b5"; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(player.x, player.y, 31, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = state.chargeReady ? "#fff6b5" : SHIPS[state.ship].colors[0]; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, 31, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, state.chargeTime / .73)); ctx.stroke();
-      if (state.chargeReady) { ctx.font = "700 9px ui-monospace, monospace"; ctx.fillStyle = "#fff2ae"; ctx.fillText("TRACKING READY", player.x, player.y + 48); }
+      ctx.strokeStyle = "#051727a8"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(player.x, player.y, 31, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = p > .9 ? "#fff6b5" : SHIPS[state.ship].colors[0]; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(player.x, player.y, 31, -Math.PI / 2, -Math.PI / 2 + TAU * p); ctx.stroke();
     }
     ctx.restore();
   }
@@ -879,20 +895,29 @@
 
   function syncHud(force = false) {
     const stage = STAGES[state.stage];
-    const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, Math.round(state.charge * 30), state.chargeReady, Math.round(state.stageTime), state.boss ? Math.ceil(state.boss.hp / state.boss.maxHp * 100) : -1, state.bannerTime > 0 ? 1 : 0, state.chargeTime > 0 ? Math.floor(state.chargeTime * 16) : 0].join("|");
-    if (!force && key === lastHud) return;
-    lastHud = key;
-    $("score").textContent = fmt(state.score); $("best").textContent = fmt(Math.max(state.best, state.score));
-    $("comboLabel").textContent = state.combo >= 2 ? `×${(1 + Math.min(4, Math.floor(state.combo / 6) * .25)).toFixed(2)}  ·  ${state.combo} 连击` : "";
-    $("stageLabel").textContent = state.boss ? `BOSS · 第 ${state.stage + 1} 空域` : `0${state.stage + 1} / 0${STAGES.length} · ${stage.name} · ${state.wave}/${stage.waves}`;
-    $("lives").innerHTML = Array.from({ length: Math.max(0, state.lives) }, () => `<svg viewBox="0 0 18 20" aria-hidden="true"><path d="M9 1 15 17 9 14 3 17z" fill="${SHIPS[state.ship].colors[0]}" stroke="#d8fff3" stroke-width=".8"/><path d="M9 3 9 13 5 15z" fill="#f1ffff"/></svg>`).join("");
+    // 只在真正变化的字段上重建 DOM，避免自动蓄力期间每帧刷新整块 HUD。
+    const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, state.ship, state.boss ? (state.boss.entering ? "enter" : Math.ceil(state.boss.hp / state.boss.maxHp * 100)) : "-", state.mode].join("|");
+    if (force || key !== lastHud) {
+      lastHud = key;
+      $("score").textContent = fmt(state.score); $("best").textContent = fmt(Math.max(state.best, state.score));
+      $("comboLabel").textContent = state.combo >= 2 ? `×${(1 + Math.min(4, Math.floor(state.combo / 6) * .25)).toFixed(2)}  ·  ${state.combo} 连击` : "";
+      $("stageLabel").textContent = state.boss ? `BOSS · 第 ${state.stage + 1} 空域` : `0${state.stage + 1} / 0${STAGES.length} · ${stage.name} · ${state.wave}/${stage.waves}`;
+      const livesKey = state.lives + "|" + state.ship;
+      if (force || livesKey !== lastLivesKey) {
+        lastLivesKey = livesKey;
+        $("lives").innerHTML = Array.from({ length: Math.max(0, state.lives) }, () => `<svg viewBox="0 0 18 20" aria-hidden="true"><path d="M9 1 15 17 9 14 3 17z" fill="${SHIPS[state.ship].colors[0]}" stroke="#d8fff3" stroke-width=".8"/><path d="M9 3 9 13 5 15z" fill="#f1ffff"/></svg>`).join("");
+      }
+      const bh = $("bossHud"); bh.classList.toggle("visible", !!state.boss && !state.boss.entering);
+      if (state.boss) { const ratio = clamp(state.boss.hp / state.boss.maxHp, 0, 1); $("bossName").textContent = BOSS_NAMES[state.stage]; $("bossFill").style.width = ratio * 100 + "%"; $("bossPct").textContent = Math.ceil(ratio * 100) + "%"; }
+    }
     const ready = player.bombTimer <= 0;
     const pct = ready ? 100 : Math.round(clamp(1 - player.bombTimer / 1.6, 0, 1) * 100);
-    $("chargeFill").style.width = pct + "%"; $("chargeFill").style.background = ready ? "#8ef5e2" : "#587d94";
-    $("chargeText").textContent = ready ? "READY" : Math.ceil(player.bombTimer * 10) / 10 + "s";
-    $("mobileCharge").textContent = ready ? "就绪" : Math.ceil(player.bombTimer * 10) / 10 + "s";
-    const bh = $("bossHud"); bh.classList.toggle("visible", !!state.boss && !state.boss.entering);
-    if (state.boss) { const ratio = clamp(state.boss.hp / state.boss.maxHp, 0, 1); $("bossName").textContent = BOSS_NAMES[state.stage]; $("bossFill").style.width = ratio * 100 + "%"; $("bossPct").textContent = Math.ceil(ratio * 100) + "%"; }
+    if (force || pct !== lastBombPct) {
+      lastBombPct = pct;
+      $("chargeFill").style.width = pct + "%"; $("chargeFill").style.background = ready ? "#8ef5e2" : "#587d94";
+      $("chargeText").textContent = ready ? "READY" : Math.ceil(player.bombTimer * 10) / 10 + "s";
+      $("mobileCharge").textContent = ready ? "就绪" : Math.ceil(player.bombTimer * 10) / 10 + "s";
+    }
   }
 
   // Controls: simultaneous keyboard input, pointer-relative drag, held buttons for touch.
@@ -904,7 +929,7 @@
   window.addEventListener("keydown", e => {
     const key = e.key.toLowerCase();
     if (!gameKey(e)) return;
-    if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) e.preventDefault();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) e.preventDefault();
     if (key === "enter" && state.mode !== "playing") {
       if (!$("helpScreen").hidden) { closeHelp(); return; }
       if (state.mode === "menu" || state.mode === "end") { startGame(); return; }
@@ -913,20 +938,16 @@
     if (key === "m" && !e.repeat) { setMuted(!state.muted); return; }
     if (key === "h" && !e.repeat && state.mode !== "paused" && state.mode !== "end") { toggleHelp(); return; }
     if ((key === "p" || key === "escape") && !e.repeat) {
-      if (state.mode === "playing") pauseGame(); else if (state.mode === "paused") resumeGame(); else if (!$("helpScreen").hidden) closeHelp(); return;
+      if (!$("helpScreen").hidden) { closeHelp(); return; }
+      if (state.mode === "playing") pauseGame(); else if (state.mode === "paused") resumeGame(); return;
     }
     if (e.code === "KeyA") e.preventDefault();
     if (movement[key]) { keys.set(movement[key], true); drag = null; return; }
-    if (key === "j" || key === " ") {
-      if (state.mode === "playing" && !keys.get(key) && !state.charging && !state.chargeReady) beginCharge();
-      keys.set(key, true);
-    }
     if (key === "k" || key === "shift") { keys.set(key, true); if (!e.repeat && state.mode === "playing") useBomb(); }
   });
   window.addEventListener("keyup", e => {
     const key = e.key.toLowerCase();
     if (movement[key]) keys.set(movement[key], false);
-    if (key === "j" || key === " ") { keys.set(key, false); if (!keys.get("j") && !keys.get(" ") && !keys.get("k")) releaseCharge(); }
     if (key === "k" || key === "shift") keys.set(key, false);
   });
   function toGame(e) {
@@ -944,12 +965,7 @@
   const endDrag = e => { if (drag && drag.id === e.pointerId) drag = null; };
   canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag); canvas.addEventListener("lostpointercapture", endDrag);
   canvas.addEventListener("contextmenu", e => e.preventDefault());
-  const fire = $("mobileFire"), bomb = $("mobileBomb");
-  const startFire = e => { if (state.mode !== "playing") return; e.preventDefault(); unlockAudio(); fire.setPointerCapture(e.pointerId); beginCharge(); };
-  const stopFire = e => { e.preventDefault(); releaseCharge(); };
-  fire.addEventListener("pointerdown", startFire); fire.addEventListener("pointerup", stopFire); fire.addEventListener("pointercancel", stopFire); fire.addEventListener("lostpointercapture", () => releaseCharge());
-  fire.addEventListener("keydown", e => { if (e.key === "Enter" && !e.repeat) beginCharge(); });
-  fire.addEventListener("keyup", e => { if (e.key === "Enter") releaseCharge(); });
+  const bomb = $("mobileBomb");
   bomb.addEventListener("pointerdown", e => { e.preventDefault(); unlockAudio(); useBomb(); });
   bomb.addEventListener("click", e => { if (e.detail === 0) useBomb(); });
 
@@ -978,6 +994,6 @@
     update(dt); render(); requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
-  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, releaseCharge, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy };
+  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy };
   requestAnimationFrame(frame);
 })();

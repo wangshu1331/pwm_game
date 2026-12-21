@@ -34,7 +34,7 @@
         <div class="controls-card">
           <div class="section-heading compact"><span>02</span><h2>飞行手册</h2></div>
           <div class="control-row"><div class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div><b>机动</b><small>方向键也可以</small></div></div>
-          <div class="control-row"><div class="key-group"><kbd>J</kbd><span>或</span><kbd>Space</kbd></div><div><b>主炮 / 按住蓄力</b><small>松开释放追踪弹</small></div></div>
+          <div class="control-row"><div class="key-group"><kbd>AUTO</kbd></div><div><b>自动开火</b><small>主炮连射 · 追踪弹自动蓄力</small></div></div>
           <div class="control-row"><div class="key-group"><kbd>K</kbd><span>或</span><kbd>Shift</kbd></div><div><b>超载冲击</b><small>清弹并造成大范围伤害</small></div></div>
           <div class="control-row"><div class="key-group"><kbd>P</kbd><kbd>Esc</kbd></div><div><b>暂停</b><small>触屏可拖动飞机</small></div></div>
         </div>
@@ -89,10 +89,10 @@
               <div class="modal-card help-card">
                 <small class="modal-eyebrow">FLIGHT MANUAL</small><h2>飞行手册</h2>
                 <div class="help-line"><kbd>W A S D</kbd> / 方向键 <span>移动战机，可斜向飞行</span></div>
-                <div class="help-line"><kbd>J</kbd> / <kbd>Space</kbd> <span>连射主炮，按住蓄力后松开可释放追踪弹</span></div>
+                <div class="help-line"><kbd>AUTO</kbd> <span>主炮自动连射，追踪弹自动蓄力后发射，不需要按键开火</span></div>
                 <div class="help-line"><kbd>K</kbd> / <kbd>Shift</kbd> <span>释放超载冲击，清空敌弹并伤害附近敌机</span></div>
                 <div class="help-line"><kbd>P</kbd> / <kbd>Esc</kbd> <span>暂停；<kbd>M</kbd> 开关音效</span></div>
-                <p class="help-tip">触屏：按住画面拖动来移动，按住右下角「超载」按钮也可以释放冲击。每架战机有 3 次重生机会，受击后短暂无敌。穿越弹幕边缘触发「擦弹」，连续击坠可提高得分倍率。</p>
+                <p class="help-tip">触屏：按住画面拖动来移动，点右下角「超载」按钮释放冲击。每架战机有 3 次重生机会，受击后短暂无敌。穿越弹幕边缘触发「擦弹」，连续击坠可提高得分倍率。</p>
                 <button class="primary-button" id="closeHelpButton" type="button">明白，准备起飞</button>
               </div>
             </div>
@@ -100,7 +100,6 @@
           <div class="frame-footer"><span><i></i> <span id="flightStatus">待命</span></span><span>SKYBOUND ARCADE / 01</span></div>
         </div>
         <div class="mobile-controls" id="mobileControls" aria-label="触屏操作">
-          <button class="mobile-fire" id="mobileFire" type="button">主炮 <small>按住蓄力 · 松开释放</small></button>
           <button class="mobile-bomb" id="mobileBomb" type="button"><span>超载冲击</span><small id="mobileCharge">就绪</small></button>
         </div>
       </section>
