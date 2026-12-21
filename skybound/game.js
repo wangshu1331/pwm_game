@@ -26,9 +26,9 @@
   // respawnInvuln 受击重生后的无敌时间（秒）。第一关作为新手关明显更缓和，后三关保持原难度。
   const STAGES = [
     { name: "晨曦外环", color: "#4ee4cf", deep: "#071a30", mid: "#103249", accent: "#154d59", enemy: "巡飞无人机", waves: 5, bossHp: 240, hpScale: .65, fireGap: 1.9, formationGap: 2.0, bossSpeed: .7, bossFan: -3, bossGap: 1.7, respawnInvuln: 4.0 },
-    { name: "紫雾云廊", color: "#bf9dff", deep: "#15152e", mid: "#322c52", accent: "#4b355d", enemy: "紫电哨兵", waves: 6, bossHp: 730, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 },
-    { name: "琥珀陨带", color: "#ffd37f", deep: "#251a20", mid: "#503832", accent: "#694a36", enemy: "琥珀炮艇", waves: 6, bossHp: 950, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 },
-    { name: "赤曜核心", color: "#ff8e86", deep: "#251427", mid: "#4f2133", accent: "#782f3d", enemy: "赤曜护卫", waves: 5, bossHp: 1280, hpScale: 1, fireGap: 1, formationGap: 1.38, bossSpeed: 1, bossFan: 0, bossGap: 1, respawnInvuln: 2.6 }
+    { name: "紫雾云廊", color: "#bf9dff", deep: "#15152e", mid: "#322c52", accent: "#4b355d", enemy: "紫电哨兵", waves: 6, bossHp: 730, hpScale: 1, fireGap: 1.4, formationGap: 1.38, bossSpeed: .88, bossFan: -2, bossGap: 1.4, respawnInvuln: 2.6 },
+    { name: "琥珀陨带", color: "#ffd37f", deep: "#251a20", mid: "#503832", accent: "#694a36", enemy: "琥珀炮艇", waves: 6, bossHp: 950, hpScale: 1, fireGap: 1.35, formationGap: 1.38, bossSpeed: .88, bossFan: -2, bossGap: 1.35, respawnInvuln: 2.6 },
+    { name: "赤曜核心", color: "#ff8e86", deep: "#251427", mid: "#4f2133", accent: "#782f3d", enemy: "赤曜护卫", waves: 5, bossHp: 1280, hpScale: 1, fireGap: 1.3, formationGap: 1.38, bossSpeed: .9, bossFan: -3, bossGap: 1.3, respawnInvuln: 2.6 }
   ];
   function stageHp(kind, bonus = 0) {
     return Math.max(1, Math.round((ENEMIES[kind].hp + bonus) * STAGES[state.stage].hpScale));
@@ -220,7 +220,7 @@
     enemies = []; pShots = []; eShots = []; drops = []; sparks = []; rings = []; floaters = []; bolts = [];
     drag = null; spawnScenery();
     // levels 为八种武器各自独立的等级（索引 = 武器编号 - 1）；普通子弹（1 号脉冲弹）与道具弹分开计算。
-    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
+    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, auxTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
     for (const id of ["startScreen", "pauseScreen", "endScreen", "helpScreen"]) $(id).hidden = true;
     $("hud").setAttribute("aria-hidden", "false"); $("flightStatus").textContent = "飞行中";
     canvas.focus({ preventScroll: true });
@@ -299,6 +299,11 @@
     player.gunTimer = Math.max(0, player.gunTimer - dt);
     // 主炮自动开火（按当前数字武器决定弹道），追踪弹自动蓄力，蓄满即自动发射。
     updateWeapon(dt, ship);
+    // 持有任意道具弹（2~8 号）时，普通子弹仍以统一形态持续发射，独立于主武器冷却。
+    if (state.hitFreeze <= 0 && player.weapon.type !== 0) {
+      player.auxTimer -= dt;
+      if (player.auxTimer <= 0) { player.auxTimer += 0.22; fireAuxPulse(player.x, player.y, player.weapon.levels[0]); }
+    } else player.auxTimer = 0;
     state.charging = true;
     state.chargeTime += dt;
     state.charge = Math.min(1, state.chargeTime / CHARGE_TIME);
@@ -351,6 +356,11 @@
       // 8 · 雷电弹：瞬发落雷，自动击中最近目标并沿电弧连锁跳跃到附近敌人。
       if (player.gunTimer <= 0 && fireLightning(player.x, player.y, lv)) { player.gunTimer = 0.4 - lv * 0.02; player.shots++; sfx("bolt"); }
     }
+  }
+  function fireAuxPulse(x, y, lv) {
+    // 副武器普通子弹：不随机机外形变化，固定两发直线青色弹，让持有道具弹时仍有稳定输出。
+    const dmg = 0.42 + lv * 0.09, col = WEAPONS[0].color;
+    for (const ox of [-8, 8]) pShots.push({ x: x + ox, y: y - 20, vx: 0, vy: -820, r: 3.2, damage: dmg, kind: "aux", life: 1.65, color: col });
   }
   function firePulse(x, y, ship, lv) {
     const add = (ox, angle, kind, dmg) => pShots.push({ x: x + ox, y: y - 20, vx: Math.sin(angle) * 820, vy: -Math.cos(angle) * 820, r: kind === "heavy" ? 5 : 3.2, damage: dmg, kind, life: 1.65 });
@@ -470,7 +480,7 @@
     }
     return true;
   }
-  const ORB_R = 18; // 旋转弹的判定与绘制半径（放大后更醒目、也更容易打到贴近的敌人）
+  const ORB_R = 24; // 旋转弹的判定与绘制半径（放大后更醒目、也更容易打到贴近的敌人）
   function orbPositions() {
     const lv = curLv(), count = lv + 1, radius = 42 + lv * 3, out = [];
     for (let i = 0; i < count; i++) { const a = player.weapon.spin + i * TAU / count; out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a }); }
@@ -485,7 +495,7 @@
       for (const o of orbs) if (hit(s, o, s.r + ORB_R)) { burst(s.x, s.y, 3, col, 80, 2.2, .22); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
     }
     if (w.orbCd > 0) return;
-    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 3.6 + curLv() * 0.7;
+    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 3.9 + curLv() * 0.85;
     for (const o of orbs) {
       let struck = false;
       for (const e of pool) {
@@ -651,10 +661,11 @@
     }
   }
   function rollWeaponToken() {
-    // 只掉落还没满级的武器道具；全部满级时才允许掉任意编号（转为满级奖励分）。
+    // 只掉落还没满级的武器道具；6/7/8 号新武器权重 3 倍，其它 1 倍，全部满级时掉任意编号（转为奖励分）。
     const levels = player ? player.weapon.levels : null, all = WEAPONS.map((_, i) => i);
-    const pool = levels ? all.filter(i => levels[i] < MAX_LV) : all;
-    return "w" + (pick(pool.length ? pool : all) + 1);
+    const pool = levels ? all.filter(i => levels[i] < MAX_LV) : all, weighted = [];
+    for (const i of pool) for (let k = 0; k < (i >= 5 ? 3 : 1); k++) weighted.push(i);
+    return "w" + (pick(weighted.length ? weighted : all) + 1);
   }
   function maybeDrop(e) {
     const roll = Math.random();
@@ -687,7 +698,7 @@
       setMessage(same ? `${spec.name} 已满级 · 奖励 +800` : `换装 ${spec.id} ${spec.name} Lv.${MAX_LV} · 满级 +800`, spec.color, 1.4);
       sfx("pickup");
     }
-    if (!same) { w.type = type; w.beamT = 0; w.orbCd = 0; player.gunTimer = 0; }
+    if (!same) { w.type = type; w.beamT = 0; w.orbCd = 0; player.gunTimer = 0; player.auxTimer = 0; }
     addScore(150, d.x, d.y - 8);
     ring(player.x, player.y, 10, 96, .36, spec.color);
     burst(player.x, player.y, 10, spec.color, 120, 2.4, .4);
@@ -712,7 +723,7 @@
     setMessage(BONUS[d.kind][0], BONUS[d.kind][1], 1.25); sfx("pickup");
   }
   function enemyShoot(e, angle, speed, r = 4.2, color = "#ffcc90") {
-    if (eShots.length > 440 || state.mode !== "playing") return;
+    if (eShots.length > 320 || state.mode !== "playing") return;
     eShots.push({ x: e.x, y: e.y + e.r * .4, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r, color, grazed: false, t: 0 });
   }
   function fan(e, count, spread, speed, offset = Math.PI / 2) {
@@ -736,19 +747,19 @@
     if (b.shotT <= 0) {
       if (cycle < 2.2) {
         // Sparse, aimed bursts that leave a readable dodge lane.
-        aimedShot(b, (175 + state.stage * 20) * st.bossSpeed, 3 + state.stage, 4.6);
+        aimedShot(b, (175 + state.stage * 20) * st.bossSpeed, 3 + Math.floor(state.stage / 2), 4.6);
         b.shotT = (phase ? .43 : .57) * st.bossGap;
       } else if (cycle < 5.4) {
         b.phase = (b.phase + 1) % 24;
-        const n = Math.max(3, 7 + state.stage + phase + st.bossFan);
+        const n = Math.max(3, 6 + state.stage + phase + st.bossFan);
         fan(b, n, 1.5 + state.stage * .19, (154 + state.stage * 9) * st.bossSpeed, b.spin);
         b.shotT = .6 * st.bossGap;
       } else if (cycle < 6.55) {
-        aimedShot(b, (205 + state.stage * 14) * st.bossSpeed, 4 + state.stage * 2, 4.6);
+        aimedShot(b, (205 + state.stage * 14) * st.bossSpeed, 4 + state.stage, 4.6);
         b.shotT = .53 * st.bossGap;
       } else {
         if (b.shotT < -.75) {
-          fan(b, Math.max(6, 12 + state.stage * 2 + st.bossFan), Math.PI * 1.72, (118 + state.stage * 6) * st.bossSpeed, b.t * 1.7);
+          fan(b, Math.max(6, 10 + state.stage * 2 + st.bossFan), Math.PI * 1.72, (118 + state.stage * 6) * st.bossSpeed, b.t * 1.7);
           b.shotT = .53 * st.bossGap;
         }
       }
@@ -844,7 +855,7 @@
         if (e.sweep) e.x = e.baseX + Math.sin(e.t * .85) * 37;
         e.shotT -= sdt;
         if (e.shotT <= 0 && e.y > 52 && e.y < H * .64) {
-          if (e.sweep || state.stage % 2) fan(e, 3 + state.stage, .85 + state.stage * .12, 137 + spd, Math.PI / 2 + Math.sin(e.t * 1.3) * .5);
+          if (e.sweep || state.stage % 2) fan(e, 3 + Math.floor(state.stage / 2), .85 + state.stage * .12, 137 + spd, Math.PI / 2 + Math.sin(e.t * 1.3) * .5);
           else aimedShot(e, 167 + spd, 3, 4.2);
           e.shotT = (rand(2.15, 2.85) - state.stage * .1) * fireGap;
         }
@@ -1109,6 +1120,9 @@
         ctx.fillStyle = "#e6fffb"; poly([[0, -19], [9, 1], [5, 10], [0, 16], [-5, 10], [-9, 1]], "#ddfff9");
         poly([[0, -15], [4, 0], [0, 10], [-4, 0]], s.color);
         ctx.fillStyle = "#ffffff"; ctx.fillRect(-1.5, -10, 3, 10);
+      } else if (s.kind === "aux") {
+        // 副武器普通子弹：固定青色双发直线，不随战机外形改变。
+        glow(0, 0, 12, s.color + "66"); ctx.fillStyle = s.color; ctx.fillRect(-2, -8, 4, 15); ctx.fillStyle = "#f2ffff"; ctx.fillRect(-1, -9, 2, 12);
       } else if (s.kind === "heavy") {
         glow(0, 0, 12, "#aae4ff66"); ctx.fillStyle = "#a9d7ff"; ctx.fillRect(-4, -6, 8, 14); ctx.fillStyle = "#f5feff"; ctx.fillRect(-2, -8, 4, 14);
       } else if (s.kind === "side") {
