@@ -324,14 +324,14 @@
       if (player.gunTimer <= 0) { player.gunTimer = ship.cd; player.shots++; firePulse(player.x, player.y, ship, lv); sfx("shoot"); }
     } else if (w.type === 1) {
       // 2 · 散弹：近距离扇形爆发，弹丸飞一段距离后消散。
-      if (player.gunTimer <= 0) { player.gunTimer = 0.3 - lv * 0.012; player.shots++; fireScatter(player.x, player.y, lv); sfx("shoot"); }
+      if (player.gunTimer <= 0) { player.gunTimer = 0.29 - lv * 0.015; player.shots++; fireScatter(player.x, player.y, lv); sfx("shoot"); }
     } else if (w.type === 2) {
       // 3 · 激光：持续光束，逐帧结算伤害。
       w.beamT += dt; if (w.beamT >= 0.085) { w.beamT = 0; sfx("beam"); }
       updateLaser(dt);
     } else if (w.type === 3) {
-      // 4 · 追踪导弹：自动锁定最近目标，命中后小范围溅射。
-      if (player.gunTimer <= 0) { player.gunTimer = 0.68 - lv * 0.05; player.shots++; fireMissiles(player.x, player.y, lv, player.shots); sfx("missile"); }
+      // 4 · 追踪导弹：高速出膛、自动锁定最近目标，命中后小范围溅射。
+      if (player.gunTimer <= 0) { player.gunTimer = 0.5 - lv * 0.03; player.shots++; fireMissiles(player.x, player.y, lv, player.shots); sfx("missile"); }
     } else {
       // 5 · 旋转弹：能量球环绕机体，撞击敌人并撞毁敌弹。
       updateOrbs(dt);
@@ -339,36 +339,38 @@
   }
   function firePulse(x, y, ship, lv) {
     const add = (ox, angle, kind, dmg) => pShots.push({ x: x + ox, y: y - 20, vx: Math.sin(angle) * 820, vy: -Math.cos(angle) * 820, r: kind === "heavy" ? 5 : 3.2, damage: dmg, kind, life: 1.65 });
-    const mult = (ship.gun === "heavy" ? 1.25 : 1) * (0.85 + lv * 0.16);
+    // 三架战机的基础输出拉平：闪刃射速快但单发低，磐石单发高但射速慢。
+    const shipMult = ship.gun === "heavy" ? 0.92 : ship.gun === "twin" ? 0.66 : 1;
+    const mult = shipMult * (0.95 + lv * 0.12);
     if (ship.gun === "spread") {
-      add(-12, -.068, "laser", mult); add(12, .068, "laser", mult);
+      add(-12, -.05, "laser", mult); add(12, .05, "laser", mult);
       if (lv >= 2) add(0, 0, "laser", mult * .9);
-      if (lv >= 3) { add(-18, -.2, "side", mult * .8); add(18, .2, "side", mult * .8); }
-      if (lv >= 5) { add(-23, -.34, "side", mult * .7); add(23, .34, "side", mult * .7); }
+      if (lv >= 3) { add(-17, -.1, "side", mult * .85); add(17, .1, "side", mult * .85); }
+      if (lv >= 5) { add(-22, -.2, "side", mult * .75); add(22, .2, "side", mult * .75); }
     } else if (ship.gun === "twin") {
       add(-7, 0, "laser", mult); add(7, 0, "laser", mult);
-      if (lv >= 2) { add(-11, -.05, "side", mult * .8); add(11, .05, "side", mult * .8); }
-      if (lv >= 4) { add(-15, -.13, "side", mult * .8); add(15, .13, "side", mult * .8); }
+      if (lv >= 2) { add(-11, -.04, "side", mult * .8); add(11, .04, "side", mult * .8); }
+      if (lv >= 4) { add(-15, -.1, "side", mult * .8); add(15, .1, "side", mult * .8); }
       if (lv >= 5) add(0, 0, "laser", mult);
     } else {
       add(-13, 0, "heavy", 1.5 * mult); add(13, 0, "heavy", 1.5 * mult);
       if (lv >= 2) add(0, 0, "heavy", 1.1 * mult);
-      if (lv >= 3) { add(-19, -.14, "side", 1.1 * mult); add(19, .14, "side", 1.1 * mult); }
-      if (lv >= 5) { add(-24, -.28, "heavy", 1.1 * mult); add(24, .28, "heavy", 1.1 * mult); }
+      if (lv >= 3) { add(-19, -.1, "side", 1.1 * mult); add(19, .1, "side", 1.1 * mult); }
+      if (lv >= 5) { add(-24, -.2, "heavy", 1.1 * mult); add(24, .2, "heavy", 1.1 * mult); }
     }
   }
   function fireScatter(x, y, lv) {
-    const count = 5 + lv, spread = 0.52 + lv * 0.11, col = WEAPONS[1].color;
+    const count = 5 + lv, spread = 0.36 + lv * 0.08, col = WEAPONS[1].color;
     for (let i = 0; i < count; i++) {
-      const a = (i / (count - 1) - .5) * spread, speed = rand(680, 800);
-      pShots.push({ x: x + Math.sin(a) * 12, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 3.4, damage: 1.0, kind: "pellet", life: 0.54 + lv * 0.035, color: col });
+      const a = (i / (count - 1) - .5) * spread, speed = rand(760, 860);
+      pShots.push({ x: x + Math.sin(a) * 12, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 3.6, damage: 1.15 + lv * 0.05, kind: "pellet", life: 0.6 + lv * 0.04, color: col });
     }
     sparks.push({ x, y: y - 24, vx: 0, vy: -60, life: .12, max: .12, size: 5, color: "#fff0cf", drag: 1 });
   }
   function laserBeams(lv) {
-    const w = 9 + lv * 4, dps = 18 + lv * 6;
+    const w = 10 + lv * 4, dps = 16 + lv * 5;
     const beams = [{ x: player.x, w, dps }];
-    if (lv >= 3) { const sw = 5 + lv; beams.push({ x: player.x - 23, w: sw, dps: dps * .35 }, { x: player.x + 23, w: sw, dps: dps * .35 }); }
+    if (lv >= 3) { const sw = 6 + lv; beams.push({ x: player.x - 24, w: sw, dps: dps * .3 }, { x: player.x + 24, w: sw, dps: dps * .3 }); }
     return beams;
   }
   function updateLaser(dt) {
@@ -385,15 +387,19 @@
     }
   }
   function fireMissiles(x, y, lv, n) {
-    const count = 1 + Math.floor((lv - 1) / 2), dmg = 3.4 + lv * 0.9, col = WEAPONS[3].color;
+    const count = 1 + Math.floor((lv - 1) / 2), dmg = 6.8 + lv * 0.2, col = WEAPONS[3].color;
+    // 出膛方向直接对准当前最近目标，再靠高转向与高速追击，不再绕大弯。
+    const tgt = nearestTarget(x, y - 40, 1400);
+    const baseA = tgt ? Math.atan2(tgt.y - (y - 14), tgt.x - x) : -Math.PI / 2;
     for (let i = 0; i < count; i++) {
       const off = (i - (count - 1) / 2) * 18;
-      const a = -Math.PI / 2 + (i - (count - 1) / 2) * 0.62 + (n % 2 ? 0.1 : -0.1);
-      pShots.push({ x: x + off, y: y - 14, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 6, damage: dmg, kind: "missile", homing: true, splash: 44, life: 2.4, color: col, tx: x + off, ty: y - 320, targetId: 0, turn: 7.2, accel: 1150, maxSpeed: 660 });
+      const a = baseA + (i - (count - 1) / 2) * 0.42 + (n % 2 ? 0.06 : -0.06);
+      pShots.push({ x: x + off, y: y - 14, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, r: 7, damage: dmg, kind: "missile", homing: true, splash: 46, life: 2.2, color: col, tx: tgt ? tgt.x : x + off, ty: tgt ? tgt.y : y - 320, targetId: tgt ? tgt.id : 0, turn: 10, accel: 1500, maxSpeed: 940 });
     }
   }
+  const ORB_R = 18; // 旋转弹的判定与绘制半径（放大后更醒目、也更容易打到贴近的敌人）
   function orbPositions() {
-    const lv = curLv(), count = lv + 1, radius = 42 + lv * 4, out = [];
+    const lv = curLv(), count = lv + 1, radius = 42 + lv * 3, out = [];
     for (let i = 0; i < count; i++) { const a = player.weapon.spin + i * TAU / count; out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a }); }
     return out;
   }
@@ -403,19 +409,19 @@
     // 旋转弹可以撞毁接触到的敌弹（给少量分数，不触发擦弹）。
     for (let i = eShots.length - 1; i >= 0; i--) {
       const s = eShots[i];
-      for (const o of orbs) if (hit(s, o, s.r + 11)) { burst(s.x, s.y, 2, col, 70, 2, .2); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
+      for (const o of orbs) if (hit(s, o, s.r + ORB_R)) { burst(s.x, s.y, 3, col, 80, 2.2, .22); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
     }
     if (w.orbCd > 0) return;
-    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 2.4 + curLv() * 0.9;
+    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 3.6 + curLv() * 0.7;
     for (const o of orbs) {
       let struck = false;
       for (const e of pool) {
-        if (e.hp <= 0 || e.y < -20 || !hit(e, o, e.r + 11)) continue;
+        if (e.hp <= 0 || e.y < -20 || !hit(e, o, e.r + ORB_R)) continue;
         damageEnemy(e, dmg, true);
-        burst(o.x, o.y, 4, col, 110, 2.2, .26);
+        burst(o.x, o.y, 5, col, 120, 2.4, .28);
         struck = true; break;
       }
-      if (struck) { w.orbCd = 0.3; sfx("hit"); return; }
+      if (struck) { w.orbCd = 0.12; sfx("hit"); return; }
     }
   }
   const CHARGE_TIME = 1.5; // 追踪弹自动蓄力周期（秒）
@@ -426,8 +432,10 @@
       let gap = Infinity;
       for (const e of enemies) if (e.y < player.y && Math.abs(e.x - player.x) < gap) { gap = Math.abs(e.x - player.x); tx = e.x; ty = e.y; }
     }
-    const dmg = (state.ship === 2 ? 3.4 : 2.8);
-    pShots.push({ x: player.x, y: player.y - 23, vx: 0, vy: -180, tx, ty, r: 8, damage: dmg, kind: "nova", homing: true, life: 1.4, color: SHIPS[state.ship].colors[0] });
+    const dmg = (state.ship === 2 ? 4.2 : 3.6);
+    // 出膛即朝目标方向加速，不再先慢悠悠往上飘再拐弯。
+    const a = Math.atan2(ty - (player.y - 23), tx - player.x);
+    pShots.push({ x: player.x, y: player.y - 23, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, tx, ty, r: 8, damage: dmg, kind: "nova", homing: true, life: 1.5, color: SHIPS[state.ship].colors[0], turn: 8.5, accel: 2200, maxSpeed: 1150 });
     ring(player.x, player.y, 12, 70, .28, SHIPS[state.ship].colors[0]);
     state.shake = 2; sfx("charge");
   }
@@ -946,13 +954,13 @@
         ctx.fillStyle = "#fff"; ctx.fillRect(-1, -8, 2, 5); ctx.globalAlpha = .6; ctx.fillStyle = col; ctx.fillRect(-10, -2, 3, 3); ctx.fillRect(7, 1, 3, 3);
       } else if (s.kind === "missile") {
         // 追踪导弹：细长弹体 + 橙色尾翼，朝速度方向旋转。
-        glow(0, 0, 22, s.color + "8c");
+        glow(0, 0, 26, s.color + "99");
         ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
-        ctx.fillStyle = "#ff9f6e"; ctx.fillRect(-6, 5, 3, 6); ctx.fillRect(3, 5, 3, 6);
-        poly([[0, -13], [5, -3], [5, 7], [0, 12], [-5, 7], [-5, -3]], "#eaffdf");
-        poly([[0, -10], [3, -2], [3, 6], [0, 9], [-3, 6], [-3, -2]], s.color);
-        ctx.fillStyle = "#ffffff"; ctx.fillRect(-1, -8, 2, 6);
-        ctx.fillStyle = "#ffd9a8"; ctx.fillRect(-1.5, 12, 3, 4 + (state.ticks % 4));
+        ctx.fillStyle = "#ff9f6e"; ctx.fillRect(-7, 6, 4, 7); ctx.fillRect(3, 6, 4, 7);
+        poly([[0, -15], [6, -4], [6, 8], [0, 14], [-6, 8], [-6, -4]], "#eaffdf");
+        poly([[0, -12], [4, -2], [4, 7], [0, 11], [-4, 7], [-4, -2]], s.color);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(-1.2, -9, 2.4, 7);
+        ctx.fillStyle = "#ffd9a8"; ctx.fillRect(-2, 14, 4, 4 + (state.ticks % 4));
       } else if (s.homing) {
         ctx.globalAlpha = 1;
         glow(0, 0, 28, s.color + "99");
@@ -1033,11 +1041,13 @@
     const col = WEAPONS[4].color;
     for (const o of orbPositions()) {
       ctx.save(); ctx.translate(o.x, o.y);
-      glow(0, 0, 22, col + "77");
+      // 旋转弹：外层大菱形 + 内芯，尺寸与判定半径 ORB_R 一致，存在感更足。
+      glow(0, 0, ORB_R * 2.5, col + "8c");
       ctx.rotate(o.a * 2.4);
-      ctx.fillStyle = "#fff6cf"; poly([[0, -11], [8, 0], [0, 11], [-8, 0]], "#fff6cf");
-      ctx.fillStyle = col; poly([[0, -7], [5, 0], [0, 7], [-5, 0]], col);
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(-1.5, -3, 3, 3);
+      poly([[0, -ORB_R], [ORB_R * .8, 0], [0, ORB_R], [-ORB_R * .8, 0]], "#fff6cf");
+      poly([[0, -ORB_R * .72], [ORB_R * .56, 0], [0, ORB_R * .72], [-ORB_R * .56, 0]], col);
+      ctx.beginPath(); ctx.arc(0, 0, ORB_R * .24, 0, TAU); ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.strokeStyle = col + "cc"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, ORB_R * .5, 0, TAU); ctx.stroke();
       ctx.restore();
     }
   }
