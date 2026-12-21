@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090e1c">
+  <meta name="description" content="星穹突围：离线可玩的原创竖版街机飞行射击游戏。三架战机，四段空域，一枚蓄力炸弹，闯过赤曜防线。">
+  <title>星穹突围 · 竖版飞行射击</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1223'/%3E%3Cpath d='M32 6 50 47 32 38 14 47z' fill='%2366f0dc'/%3E%3Cpath d='m32 6 0 32-10-4z' fill='%23fff'/%3E%3Cpath d='M18 47h28l-8 8h-12z' fill='%23ffbf68'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-left" aria-hidden="true"></div>
+  <div class="ambient ambient-right" aria-hidden="true"></div>
+  <div class="app">
+    <header class="masthead">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44"><path d="M22 4 36 34 22 27 8 34z" fill="currentColor"/><path d="M22 4v23l-8-4z" fill="#fff"/></svg></div>
+        <div><h1>星穹突围<span>SKYBOUND</span></h1><p>像素街机 · 俯冲射击</p></div>
+      </div>
+      <div class="header-right">
+        <span class="live-tag"><i></i> 离线可玩</span>
+        <button class="icon-button" id="soundButton" type="button" aria-label="关闭声音" aria-pressed="false" title="声音 M">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path class="sound-on" d="M16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14"/><path class="sound-off" d="m16 9 5 6m0-6-5 6"/></svg>
+        </button>
+        <button class="help-button" id="helpButton" type="button" aria-label="操作说明">操作 <kbd>H</kbd></button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="left-column">
+        <div class="section-heading"><span>01</span><h2>选择座驾</h2><em>SELECT CRAFT</em></div>
+        <div class="ship-list" id="shipList" role="group" aria-label="选择战机"></div>
+        <div class="controls-card">
+          <div class="section-heading compact"><span>02</span><h2>飞行手册</h2></div>
+          <div class="control-row"><div class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div><b>机动</b><small>方向键也可以</small></div></div>
+          <div class="control-row"><div class="key-group"><kbd>J</kbd><span>或</span><kbd>Space</kbd></div><div><b>主炮 / 按住蓄力</b><small>松开释放追踪弹</small></div></div>
+          <div class="control-row"><div class="key-group"><kbd>K</kbd><span>或</span><kbd>Shift</kbd></div><div><b>超载冲击</b><small>清弹并造成大范围伤害</small></div></div>
+          <div class="control-row"><div class="key-group"><kbd>P</kbd><kbd>Esc</kbd></div><div><b>暂停</b><small>触屏可拖动飞机</small></div></div>
+        </div>
+        <div class="tip-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5m0 3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><p><b>靠近敌弹会擦弹</b><br>在危险边缘拿分数，粉色道具还能提升火力。</p></div>
+      </aside>
+
+      <section class="game-column" aria-label="游戏区域">
+        <div class="game-frame" id="gameFrame">
+          <div class="screen" id="screen">
+            <canvas id="canvas" width="540" height="900" aria-label="星穹突围游戏画面" tabindex="0"></canvas>
+            <div class="scanlines" aria-hidden="true"></div>
+
+            <div class="hud" id="hud" aria-hidden="true">
+              <div class="hud-top"><div><small>SCORE / 得分</small><strong id="score">000000</strong></div><div class="hud-center"><span class="sector-pill" id="stageLabel">01 / 04 · 晨曦外环</span><em id="comboLabel"></em></div><div class="hud-right"><small>BEST / 最高</small><strong id="best">000000</strong></div></div>
+              <div class="boss-hud" id="bossHud"><div><span id="bossName">赤曜旗舰</span><b id="bossPct">100%</b></div><div class="boss-bar"><i id="bossFill"></i></div></div>
+              <div class="hud-bottom"><div class="lives" id="lives" aria-label="剩余生命"></div><div class="charge-meter"><div class="charge-label"><span>超载</span><b id="chargeText">READY</b></div><div class="charge-track"><i id="chargeFill"></i></div></div></div>
+            </div>
+
+            <div class="overlay menu-overlay" id="startScreen">
+              <div class="menu-content">
+                <div class="eyebrow"><i></i> 今夜，空域由你守护 <i></i></div>
+                <h2 class="title"><span>星穹</span>突围</h2>
+                <p class="subtitle">S K Y B O U N D <span>//</span> S H O O T E R</p>
+                <div class="menu-art" aria-hidden="true">
+                  <svg viewBox="0 0 310 164"><defs><linearGradient id="sweep" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#42dfd0" stop-opacity="0"/><stop offset="1" stop-color="#42dfd0" stop-opacity=".24"/></linearGradient></defs><circle cx="155" cy="82" r="68" fill="none" stroke="#559eaf" stroke-opacity=".21"/><circle cx="155" cy="82" r="49" fill="none" stroke="#559eaf" stroke-opacity=".25" stroke-dasharray="4 7"/><circle cx="155" cy="82" r="31" fill="none" stroke="#559eaf" stroke-opacity=".24"/><path d="M18 155h274M47 8h216" stroke="#70c4c0" stroke-opacity=".27"/><path d="M155 82 45 7a146 146 0 0 1 69-1z" fill="url(#sweep)"/><path d="M28 120 46 93l13 12 12-21 9 5m149 15 23-30 8 16 14-17 12 15" fill="none" stroke="#46798a" stroke-width="1.3"/><g class="menu-ship" transform="translate(155 82)"><g class="menu-ship-art"><path d="m0-47 8 24 34 30-4 13-30-8-5 20-10-1-4-13-7 4-3 19-5-4-1-18-7-3-5 13-8-3 1-20-27 4-5-13 35-32z" fill="#61ecd9"/><path d="m0-47 3 61-10-9-6-12z" fill="#f1ffff"/><path d="M-25 35h50l-10 19h-28z" fill="#ffba6c"/><path d="m-16 43 16 10 16-10 4 16H-21z" fill="#fff4bd"/><path d="m0-29 7 25-7 21-7-21z" fill="#136b83"/><path d="M-34 7h68l-3 8H-36z" fill="#1daeaa"/></g></g><circle cx="74" cy="46" r="1.5" fill="#fff6bf"/><circle cx="226" cy="32" r="2" fill="#69f0dc"/><circle cx="249" cy="63" r="1" fill="#fff"/><circle cx="96" cy="116" r="1" fill="#fff"/></svg>
+                </div>
+                <div class="menu-meta"><span>三架战机</span><b>·</b><span>四段空域</span><b>·</b><span>赤曜 Boss</span></div>
+                <button class="primary-button" id="startButton" type="button"><span>开始出击</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 14-7-5 14-3-6z" fill="currentColor"/></svg><kbd>ENTER</kbd></button>
+                <p class="menu-footnote">不用下载 · 不用联网 · 支持键盘与触屏</p>
+              </div>
+            </div>
+
+            <div class="overlay modal-overlay" id="pauseScreen" hidden>
+              <div class="modal-card">
+                <small class="modal-eyebrow">TACTICAL PAUSE</small><h2>航线已暂停</h2><p>喘口气，下一枚敌弹还在等你。</p>
+                <button class="primary-button" id="resumeButton" type="button">继续飞行 <kbd>P</kbd></button>
+                <button class="secondary-button" id="restartButton" type="button">重新出击</button>
+              </div>
+            </div>
+
+            <div class="overlay modal-overlay" id="endScreen" hidden>
+              <div class="modal-card result-card">
+                <small class="modal-eyebrow" id="resultEyebrow">MISSION REPORT</small><h2 id="resultTitle">突围成功</h2><p id="resultMessage"></p>
+                <div class="result-score"><small>本次得分</small><strong id="finalScore">0</strong><span id="newBest" hidden>NEW RECORD / 新纪录</span></div>
+                <div class="result-stats"><div><small>击坠</small><b id="finalKills">0</b></div><div><small>抵达空域</small><b id="finalStage">1/4</b></div><div><small>最高连击</small><b id="finalCombo">0</b></div></div>
+                <button class="primary-button" id="againButton" type="button">再次出击 <kbd>ENTER</kbd></button>
+                <button class="secondary-button" id="backButton" type="button">返回机库</button>
+              </div>
+            </div>
+
+            <div class="overlay modal-overlay" id="helpScreen" hidden>
+              <div class="modal-card help-card">
+                <small class="modal-eyebrow">FLIGHT MANUAL</small><h2>飞行手册</h2>
+                <div class="help-line"><kbd>W A S D</kbd> / 方向键 <span>移动战机，可斜向飞行</span></div>
+                <div class="help-line"><kbd>J</kbd> / <kbd>Space</kbd> <span>连射主炮，按住蓄力后松开可释放追踪弹</span></div>
+                <div class="help-line"><kbd>K</kbd> / <kbd>Shift</kbd> <span>释放超载冲击，清空敌弹并伤害附近敌机</span></div>
+                <div class="help-line"><kbd>P</kbd> / <kbd>Esc</kbd> <span>暂停；<kbd>M</kbd> 开关音效</span></div>
+                <p class="help-tip">触屏：按住画面拖动来移动，按住右下角「超载」按钮也可以释放冲击。每架战机有 3 次重生机会，受击后短暂无敌。穿越弹幕边缘触发「擦弹」，连续击坠可提高得分倍率。</p>
+                <button class="primary-button" id="closeHelpButton" type="button">明白，准备起飞</button>
+              </div>
+            </div>
+          </div>
+          <div class="frame-footer"><span><i></i> <span id="flightStatus">待命</span></span><span>SKYBOUND ARCADE / 01</span></div>
+        </div>
+        <div class="mobile-controls" id="mobileControls" aria-label="触屏操作">
+          <button class="mobile-fire" id="mobileFire" type="button">主炮 <small>按住蓄力 · 松开释放</small></button>
+          <button class="mobile-bomb" id="mobileBomb" type="button"><span>超载冲击</span><small id="mobileCharge">就绪</small></button>
+        </div>
+      </section>
+
+      <aside class="right-column">
+        <div class="mission-card">
+          <div class="section-heading"><span>03</span><h2>今日任务</h2></div>
+          <div class="mission-kicker">OP. 07 / 赤曜防线</div>
+          <h3>穿过星环，击落旗舰。</h3>
+          <p>在层层封锁中杀出一条航路。躲开弹幕、收集强化，在赤曜核心反击前守住你的天空。</p>
+          <div class="route-list" id="routeList"></div>
+        </div>
+        <div class="pilot-card">
+          <div class="pilot-top"><span>PILOT RECORD</span><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3 4h22v16H3z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 12h14M7 16h8" stroke="currentColor" stroke-width="1.5"/></svg></div>
+          <small>生涯最高分</small><strong id="asideBest">000000</strong>
+          <div class="record-row"><span>最高连击 <b id="asideCombo">0</b></span><span>已击坠 <b id="asideKills">0</b></span></div>
+          <div class="record-foot">每一局，都是新纪录的起点。</div>
+        </div>
+        <div class="shortcut-note"><span><kbd>ENTER</kbd> 开始</span><span><kbd>P</kbd> 暂停</span><span><kbd>M</kbd> 声音</span></div>
+      </aside>
+    </main>
+    <footer class="page-footer"><span>© SKYBOUND ARCADE</span><span>你的下一场空中冒险，从一架小飞机开始。<i></i></span><span>BUILD 1.0 / PIXEL EDITION</span></footer>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
