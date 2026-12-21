@@ -41,6 +41,15 @@
     charger: { hp: 7, r: 15, score: 250, color: "#ffdf8c" }
   };
   const BONUS = { power: ["火力强化", "#ff9fbe"], shield: ["护盾脉冲", "#65e7fd"], heal: ["机体修复", "#9af29a"], gem: ["星尘", "#ffe09c"] };
+  // 数字道具：掉落物上的数字就是武器编号。拾取异号切换武器（保留当前等级），拾取同号或 UP 道具逐级升级。
+  const MAX_LV = 5;
+  const WEAPONS = [
+    { id: 1, key: "pulse", name: "脉冲弹", color: "#5fe9ff", desc: "均衡连射 · 等级越高弹道越多" },
+    { id: 2, key: "scatter", name: "散弹", color: "#ffb45c", desc: "近距离扇形爆发 · 等级越高弹丸越多" },
+    { id: 3, key: "laser", name: "激光", color: "#ff7fd0", desc: "持续光束穿透 · 等级越高光束越粗" },
+    { id: 4, key: "missile", name: "追踪导弹", color: "#9dff8a", desc: "自动锁定并溅射爆炸 · 等级越高齐射越多" },
+    { id: 5, key: "orbit", name: "旋转弹", color: "#ffe36e", desc: "环绕机体的能量球 · 可撞毁敌弹" }
+  ];
   const pointer = { x: W / 2, y: H * 0.8 };
   const state = {
     mode: "menu", ship: 0, muted: false, pausedByHelp: false,
@@ -51,7 +60,7 @@
   };
   let player, enemies = [], pShots = [], eShots = [], drops = [], sparks = [], rings = [], floaters = [], stars = [], scenery = [];
   let idSeq = 0;
-  let lastHud = "", lastLivesKey = "", lastBombPct = -1;
+  let lastHud = "", lastLivesKey = "", lastBombPct = -1, lastWeaponKey = "";
   let drag = null;
   try {
     const saved = JSON.parse(localStorage.getItem("skybound-record-v1") || "{}");
@@ -96,6 +105,10 @@
     if (name === "pickup") { tone(600, 0.09, "sine", 0.05, 1040); tone(940, 0.11, "sine", 0.035, 1370, 0.07); }
     if (name === "graze") tone(1300, 0.035, "sine", 0.018, 1740);
     if (name === "charge") { tone(370, 0.08, "sine", 0.025, 690); tone(680, 0.07, "sine", 0.025, 1000, 0.07); }
+    if (name === "weapon") { tone(520, 0.08, "triangle", 0.05, 780); tone(780, 0.14, "triangle", 0.04, 1170, 0.07); }
+    if (name === "beam") tone(1180, 0.06, "sawtooth", 0.007, 820);
+    if (name === "missile") tone(300, 0.09, "square", 0.014, 620);
+    if (name === "orbit") tone(760, 0.05, "sine", 0.016, 520);
     if (name === "start") { tone(330, 0.12, "triangle", 0.05, 520); tone(520, 0.19, "triangle", 0.05, 990, 0.1); }
     if (name === "win") { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, "triangle", 0.075, f, i * 0.13)); }
   }
@@ -200,7 +213,7 @@
     Object.assign(state, { mode: "playing", score: 0, lives: 3, kills: 0, maxCombo: 0, combo: 0, comboTime: 0, wave: 1, stage: 0, stageTime: 0, stageStart: 0, sector: 0, bannerTime: 0, messageTime: 0, charge: 1, charging: false, chargeTime: 0, chargeReady: false, boss: null, bossSummon: 0, bossAnnounced: false, shake: 0, flash: 0, hitFreeze: 0, time: 0, scroll: 0 });
     enemies = []; pShots = []; eShots = []; drops = []; sparks = []; rings = []; floaters = [];
     drag = null; spawnScenery();
-    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0 };
+    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, lv: 1, spin: 0, beamT: 0, orbCd: 0 } };
     for (const id of ["startScreen", "pauseScreen", "endScreen", "helpScreen"]) $(id).hidden = true;
     $("hud").setAttribute("aria-hidden", "false"); $("flightStatus").textContent = "飞行中";
     canvas.focus({ preventScroll: true });
@@ -277,12 +290,8 @@
     player.x = clamp(player.x, 22, W - 22); player.y = clamp(player.y, 76, H - 35);
     player.invuln = Math.max(0, player.invuln - dt); player.bombTimer = Math.max(0, player.bombTimer - dt);
     player.gunTimer = Math.max(0, player.gunTimer - dt);
-    // 主炮自动连射，不需要按任何键；追踪弹自动蓄力，蓄满即自动发射。
-    if (player.gunTimer <= 0 && state.hitFreeze <= 0) {
-      player.gunTimer = ship.cd; player.shots++;
-      fireGun(player.x, player.y, ship, player.shots);
-      sfx("shoot");
-    }
+    // 主炮自动开火（按当前数字武器决定弹道），追踪弹自动蓄力，蓄满即自动发射。
+    updateWeapon(dt, ship);
     state.charging = true;
     state.chargeTime += dt;
     state.charge = Math.min(1, state.chargeTime / CHARGE_TIME);
@@ -301,17 +310,109 @@
     syncHud();
   }
 
-  function fireGun(x, y, ship, n) {
-    const add = (ox, angle, kind, power = 1) => pShots.push({ x: x + ox, y: y - 20, vx: Math.sin(angle) * 820, vy: -Math.cos(angle) * 820, r: kind === "heavy" ? 5 : 3.2, damage: power, kind, life: 1.65 });
-    if (ship.gun === "spread") {
-      add(-12, -.068, "laser"); add(12, .068, "laser");
-      if (n % 4 === 0) { add(-17, -.22, "side"); add(17, .22, "side"); }
-    } else if (ship.gun === "twin") {
-      add(-7, 0, "laser"); add(7, 0, "laser");
-      if (n % 5 === 0) { add(-10, -.1, "side"); add(10, .1, "side"); }
+  // ---- 数字武器系统 ---------------------------------------------------------------------------
+  // 每帧由 updateWeapon 调度当前武器；武器 1~5 对应掉落物上的数字。
+  function updateWeapon(dt, ship) {
+    const w = player.weapon;
+    w.spin += dt * (2.3 + w.lv * 0.22);
+    if (state.hitFreeze > 0) return;
+    if (w.type === 0) {
+      // 1 · 脉冲弹：默认主炮，保留三架战机各自的射击手感。
+      if (player.gunTimer <= 0) { player.gunTimer = ship.cd; player.shots++; firePulse(player.x, player.y, ship, w.lv); sfx("shoot"); }
+    } else if (w.type === 1) {
+      // 2 · 散弹：近距离扇形爆发，弹丸飞一段距离后消散。
+      if (player.gunTimer <= 0) { player.gunTimer = 0.3 - w.lv * 0.012; player.shots++; fireScatter(player.x, player.y, w.lv); sfx("shoot"); }
+    } else if (w.type === 2) {
+      // 3 · 激光：持续光束，逐帧结算伤害。
+      w.beamT += dt; if (w.beamT >= 0.085) { w.beamT = 0; sfx("beam"); }
+      updateLaser(dt);
+    } else if (w.type === 3) {
+      // 4 · 追踪导弹：自动锁定最近目标，命中后小范围溅射。
+      if (player.gunTimer <= 0) { player.gunTimer = 0.68 - w.lv * 0.05; player.shots++; fireMissiles(player.x, player.y, w.lv, player.shots); sfx("missile"); }
     } else {
-      add(-13, 0, "heavy", 1.65); add(13, 0, "heavy", 1.65);
-      if (n % 4 === 0) add(0, 0, "side", 1.1);
+      // 5 · 旋转弹：能量球环绕机体，撞击敌人并撞毁敌弹。
+      updateOrbs(dt);
+    }
+  }
+  function firePulse(x, y, ship, lv) {
+    const add = (ox, angle, kind, dmg) => pShots.push({ x: x + ox, y: y - 20, vx: Math.sin(angle) * 820, vy: -Math.cos(angle) * 820, r: kind === "heavy" ? 5 : 3.2, damage: dmg, kind, life: 1.65 });
+    const mult = (ship.gun === "heavy" ? 1.25 : 1) * (0.85 + lv * 0.16);
+    if (ship.gun === "spread") {
+      add(-12, -.068, "laser", mult); add(12, .068, "laser", mult);
+      if (lv >= 2) add(0, 0, "laser", mult * .9);
+      if (lv >= 3) { add(-18, -.2, "side", mult * .8); add(18, .2, "side", mult * .8); }
+      if (lv >= 5) { add(-23, -.34, "side", mult * .7); add(23, .34, "side", mult * .7); }
+    } else if (ship.gun === "twin") {
+      add(-7, 0, "laser", mult); add(7, 0, "laser", mult);
+      if (lv >= 2) { add(-11, -.05, "side", mult * .8); add(11, .05, "side", mult * .8); }
+      if (lv >= 4) { add(-15, -.13, "side", mult * .8); add(15, .13, "side", mult * .8); }
+      if (lv >= 5) add(0, 0, "laser", mult);
+    } else {
+      add(-13, 0, "heavy", 1.5 * mult); add(13, 0, "heavy", 1.5 * mult);
+      if (lv >= 2) add(0, 0, "heavy", 1.1 * mult);
+      if (lv >= 3) { add(-19, -.14, "side", 1.1 * mult); add(19, .14, "side", 1.1 * mult); }
+      if (lv >= 5) { add(-24, -.28, "heavy", 1.1 * mult); add(24, .28, "heavy", 1.1 * mult); }
+    }
+  }
+  function fireScatter(x, y, lv) {
+    const count = 5 + lv, spread = 0.52 + lv * 0.11, col = WEAPONS[1].color;
+    for (let i = 0; i < count; i++) {
+      const a = (i / (count - 1) - .5) * spread, speed = rand(680, 800);
+      pShots.push({ x: x + Math.sin(a) * 12, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 3.4, damage: 1.0, kind: "pellet", life: 0.54 + lv * 0.035, color: col });
+    }
+    sparks.push({ x, y: y - 24, vx: 0, vy: -60, life: .12, max: .12, size: 5, color: "#fff0cf", drag: 1 });
+  }
+  function laserBeams(lv) {
+    const w = 9 + lv * 4, dps = 18 + lv * 6;
+    const beams = [{ x: player.x, w, dps }];
+    if (lv >= 3) { const sw = 5 + lv; beams.push({ x: player.x - 23, w: sw, dps: dps * .35 }, { x: player.x + 23, w: sw, dps: dps * .35 }); }
+    return beams;
+  }
+  function updateLaser(dt) {
+    const top = -30, bottom = player.y - 16, pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies;
+    for (const b of laserBeams(player.weapon.lv)) {
+      const half = b.w / 2;
+      for (const e of pool) {
+        if (e.hp <= 0 || e.y < -25 || e.y - e.r > bottom) continue;
+        const nx = clamp(e.x, b.x - half, b.x + half), ny = clamp(e.y, top, bottom);
+        if ((e.x - nx) ** 2 + (e.y - ny) ** 2 >= e.r * e.r) continue;
+        damageEnemy(e, b.dps * dt, false);
+        if (Math.random() < dt * 16) sparks.push({ x: nx + rand(-2, 2), y: e.y + rand(-e.r * .5, e.r * .5), vx: rand(-45, 45), vy: rand(-70, 15), life: .22, max: .22, size: rand(1.4, 2.6), color: WEAPONS[2].color, drag: 2 });
+      }
+    }
+  }
+  function fireMissiles(x, y, lv, n) {
+    const count = 1 + Math.floor((lv - 1) / 2), dmg = 3.4 + lv * 0.9, col = WEAPONS[3].color;
+    for (let i = 0; i < count; i++) {
+      const off = (i - (count - 1) / 2) * 18;
+      const a = -Math.PI / 2 + (i - (count - 1) / 2) * 0.62 + (n % 2 ? 0.1 : -0.1);
+      pShots.push({ x: x + off, y: y - 14, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 6, damage: dmg, kind: "missile", homing: true, splash: 44, life: 2.4, color: col, tx: x + off, ty: y - 320, targetId: 0, turn: 7.2, accel: 1150, maxSpeed: 660 });
+    }
+  }
+  function orbPositions() {
+    const w = player.weapon, count = w.lv + 1, radius = 42 + w.lv * 4, out = [];
+    for (let i = 0; i < count; i++) { const a = w.spin + i * TAU / count; out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a }); }
+    return out;
+  }
+  function updateOrbs(dt) {
+    const w = player.weapon, orbs = orbPositions(), col = WEAPONS[4].color;
+    w.orbCd = Math.max(0, w.orbCd - dt);
+    // 旋转弹可以撞毁接触到的敌弹（给少量分数，不触发擦弹）。
+    for (let i = eShots.length - 1; i >= 0; i--) {
+      const s = eShots[i];
+      for (const o of orbs) if (hit(s, o, s.r + 11)) { burst(s.x, s.y, 2, col, 70, 2, .2); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
+    }
+    if (w.orbCd > 0) return;
+    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 2.4 + w.lv * 0.9;
+    for (const o of orbs) {
+      let struck = false;
+      for (const e of pool) {
+        if (e.hp <= 0 || e.y < -20 || !hit(e, o, e.r + 11)) continue;
+        damageEnemy(e, dmg, true);
+        burst(o.x, o.y, 4, col, 110, 2.2, .26);
+        struck = true; break;
+      }
+      if (struck) { w.orbCd = 0.3; sfx("hit"); return; }
     }
   }
   const CHARGE_TIME = 1.5; // 追踪弹自动蓄力周期（秒）
@@ -404,26 +505,26 @@
   function spawnLine(kind, count, startX, endX, delay = .14, speed = 84) {
     for (let i = 0; i < count; i++) {
       const x = startX + (endX - startX) * (count > 1 ? i / (count - 1) : 0);
-      const spec = { kind, score: ENEMIES[kind].score, x, y: -44, delay: i * delay, hp: stageHp(kind, Math.floor(state.stage * 1.8)), t: 0, phase: i * .7, shotT: rand(.72, 1.5), vx: 0, vy: speed, baseX: x, fire: kind === "heavy" ? "fan" : "aim", r: ENEMIES[kind].r, spawnX: x, entered: false };
+      const spec = { id: ++idSeq, kind, score: ENEMIES[kind].score, x, y: -44, delay: i * delay, hp: stageHp(kind, Math.floor(state.stage * 1.8)), t: 0, phase: i * .7, shotT: rand(.72, 1.5), vx: 0, vy: speed, baseX: x, fire: kind === "heavy" ? "fan" : "aim", r: ENEMIES[kind].r, spawnX: x, entered: false };
       enemies.push(spec);
     }
   }
   function spawnV(kind, count) {
     for (let i = 0; i < count; i++) {
       const off = i - (count - 1) / 2;
-      enemies.push({ kind, score: ENEMIES[kind].score, x: W / 2 + off * 49, y: -60 - Math.abs(off) * 38, hp: stageHp(kind, Math.floor(state.stage * 1.7)), r: ENEMIES[kind].r, t: 0, delay: 0, phase: i * .3, shotT: rand(.8, 1.9), vx: 0, vy: 79, baseX: W / 2 + off * 49, fire: "aim", entered: false });
+      enemies.push({ id: ++idSeq, kind, score: ENEMIES[kind].score, x: W / 2 + off * 49, y: -60 - Math.abs(off) * 38, hp: stageHp(kind, Math.floor(state.stage * 1.7)), r: ENEMIES[kind].r, t: 0, delay: 0, phase: i * .3, shotT: rand(.8, 1.9), vx: 0, vy: 79, baseX: W / 2 + off * 49, fire: "aim", entered: false });
     }
   }
   function spawnSide() {
     const heavy = state.stage >= 1;
     for (let side of [-1, 1]) {
-      enemies.push({ kind: heavy ? "heavy" : "viper", score: ENEMIES[heavy ? "heavy" : "viper"].score, x: side < 0 ? 45 : W - 45, y: -45, hp: stageHp(heavy ? "heavy" : "viper", state.stage * 2), r: ENEMIES[heavy ? "heavy" : "viper"].r, t: 0, delay: side < 0 ? 0 : .28, phase: 0, shotT: 1.2, vx: 0, vy: 95, baseX: side < 0 ? 78 : W - 78, fire: heavy ? "fan" : "aim", sweep: side, entered: false });
+      enemies.push({ id: ++idSeq, kind: heavy ? "heavy" : "viper", score: ENEMIES[heavy ? "heavy" : "viper"].score, x: side < 0 ? 45 : W - 45, y: -45, hp: stageHp(heavy ? "heavy" : "viper", state.stage * 2), r: ENEMIES[heavy ? "heavy" : "viper"].r, t: 0, delay: side < 0 ? 0 : .28, phase: 0, shotT: 1.2, vx: 0, vy: 95, baseX: side < 0 ? 78 : W - 78, fire: heavy ? "fan" : "aim", sweep: side, entered: false });
     }
-    for (let i = 0; i < 2; i++) enemies.push({ kind: "scout", score: ENEMIES.scout.score, x: W / 2 + (i ? 43 : -43), y: -110, hp: stageHp("scout", state.stage), r: 13, t: 0, delay: .9, phase: 1 + i * 2, shotT: 1.65, vx: 0, vy: 82, baseX: W / 2 + (i ? 43 : -43), fire: "aim", entered: false });
+    for (let i = 0; i < 2; i++) enemies.push({ id: ++idSeq, kind: "scout", score: ENEMIES.scout.score, x: W / 2 + (i ? 43 : -43), y: -110, hp: stageHp("scout", state.stage), r: 13, t: 0, delay: .9, phase: 1 + i * 2, shotT: 1.65, vx: 0, vy: 82, baseX: W / 2 + (i ? 43 : -43), fire: "aim", entered: false });
   }
   function spawnBoss() {
     const s = STAGES[state.stage], hp = s.bossHp;
-    state.boss = { boss: true, kind: "boss", x: W / 2, y: -65, baseX: W / 2, r: 45, hp, maxHp: hp, t: 0, entering: true, spawnedAt: state.stageTime, phase: 0, shotT: 1.35, spin: 0, spinDir: state.stage % 2 === 0 ? 1 : -1, color: s.color };
+    state.boss = { id: ++idSeq, boss: true, kind: "boss", x: W / 2, y: -65, baseX: W / 2, r: 45, hp, maxHp: hp, t: 0, entering: true, spawnedAt: state.stageTime, phase: 0, shotT: 1.35, spin: 0, spinDir: state.stage % 2 === 0 ? 1 : -1, color: s.color };
     state.bossAnnounced = true; state.bossSummon = 0;
     showBanner(BOSS_NAMES[state.stage], 2.7);
     setMessage("WARNING  /  旗舰接近", "#ffbb8c", 2.3);
@@ -464,21 +565,57 @@
       maybeDrop(e);
     }
   }
+  function rollWeaponToken() {
+    const cur = player ? player.weapon.type : 0, lv = player ? player.weapon.lv : 1;
+    // 当前武器已满级时不再掉落同号道具，避免“只能加分”的空掉落。
+    const choices = lv >= MAX_LV ? [0, 1, 2, 3, 4].filter(i => i !== cur) : [0, 1, 2, 3, 4];
+    return "w" + (pick(choices) + 1);
+  }
   function maybeDrop(e) {
     const roll = Math.random();
     let kind = null;
-    if (e.kind === "heavy" && roll < .46) kind = pick(["power", "shield", "heal"]);
-    else if (roll < .14) kind = "power";
-    else if (roll < .18) kind = "heal";
-    else if (roll < .23) kind = "shield";
-    else if (roll < .47) kind = "gem";
+    if (e.kind === "heavy") {
+      if (roll < .4) kind = rollWeaponToken();
+      else if (roll < .5) kind = "power";
+      else if (roll < .6) kind = "shield";
+      else if (roll < .7) kind = "heal";
+      else if (roll < .96) kind = "gem";
+    } else {
+      if (roll < .1) kind = rollWeaponToken();
+      else if (roll < .14) kind = "power";
+      else if (roll < .17) kind = "heal";
+      else if (roll < .2) kind = "shield";
+      else if (roll < .44) kind = "gem";
+    }
     if (!kind) return;
     drops.push({ kind, x: clamp(e.x, 30, W - 30), y: e.y, vx: rand(-26, 26), vy: 92, r: kind === "gem" ? 10 : 15, t: rand(0, 6), magnet: false });
+  }
+  // 拾取数字道具：异号切换武器（保留当前等级），同号升级；UP 道具（power）直接给当前武器升 1 级。
+  function pickWeapon(type, d = player) {
+    const w = player.weapon, spec = WEAPONS[type];
+    if (w.type === type) {
+      if (w.lv < MAX_LV) { w.lv++; setMessage(`${spec.name} 升级 · Lv.${w.lv}`, spec.color, 1.5); sfx("weapon"); }
+      else { addScore(800, d.x, d.y - 8); setMessage(`${spec.name} 已满级 · 奖励 +800`, spec.color, 1.3); sfx("pickup"); }
+    } else {
+      w.type = type; w.beamT = 0; w.orbCd = 0; player.gunTimer = 0;
+      setMessage(`武器切换 · ${spec.id} ${spec.name}${w.lv > 1 ? " Lv." + w.lv : ""}`, spec.color, 1.5);
+      sfx("weapon");
+    }
+    addScore(150, d.x, d.y - 8);
+    ring(player.x, player.y, 10, 96, .36, spec.color);
+    burst(player.x, player.y, 10, spec.color, 120, 2.4, .4);
+  }
+  function upgradeWeapon(d = player) {
+    const w = player.weapon, spec = WEAPONS[w.type];
+    if (w.lv < MAX_LV) { w.lv++; addScore(120, d.x, d.y - 8); setMessage(`火力升级 · ${spec.name} Lv.${w.lv}`, "#ffc6dc", 1.5); sfx("weapon"); }
+    else { addScore(800, d.x, d.y - 8); setMessage("火力已满级 · 奖励 +800", "#ffc6dc", 1.3); sfx("pickup"); }
+    ring(player.x, player.y, 10, 86, .34, "#ffc6dc");
   }
   function collectDrop(d) {
     d.dead = true;
     if (d.kind === "gem") { addScore(65, d.x, d.y - 10); ring(d.x, d.y, 4, 45, .18, "#ffe3a4"); sfx("pickup"); return; }
-    if (d.kind === "power") { player.shots += 6; addScore(120, d.x, d.y - 8); ring(player.x, player.y, 10, 86, .34, "#ffc6dc"); }
+    if (d.kind[0] === "w") { pickWeapon(Number(d.kind[1]) - 1, d); return; }
+    if (d.kind === "power") { upgradeWeapon(d); return; }
     if (d.kind === "heal") { if (state.lives < 5) { state.lives++; addScore(120, d.x, d.y - 8); } else addScore(700, d.x, d.y - 8); ring(player.x, player.y, 10, 86, .34, "#b1f4bc"); }
     if (d.kind === "shield") { player.invuln = Math.max(player.invuln, 4.1); addScore(120, d.x, d.y - 8); ring(player.x, player.y, 10, 120, .4, "#75e6ff"); }
     setMessage(BONUS[d.kind][0], BONUS[d.kind][1], 1.25); sfx("pickup");
@@ -524,7 +661,8 @@
     }
     if (b.hp < b.maxHp * (.72 - (phase ? .3 : 0)) && state.bossSummon < 1 + phase * 2 + state.stage) {
       state.bossSummon++;
-      enemies.push({ kind: phase ? "scout" : "viper", x: rand(95, W - 95), y: -26, hp: Math.max(1, Math.round((4 + state.stage * 2) * st.hpScale)), r: 14, t: 0, delay: 0, phase: 0, shotT: 1.4, vx: 0, vy: 82, baseX: rand(95, W - 95), fire: "aim", entered: false });
+      const kind = phase ? "scout" : "viper", sx = rand(95, W - 95);
+      enemies.push({ id: ++idSeq, kind, score: ENEMIES[kind].score, x: sx, y: -26, hp: Math.max(1, Math.round((4 + state.stage * 2) * st.hpScale)), r: 14, t: 0, delay: 0, phase: 0, shotT: 1.4, vx: 0, vy: 82, baseX: sx, fire: "aim", entered: false });
     }
   }
   function updateEntities(dt) {
@@ -540,10 +678,10 @@
         }
         if (target) { s.targetId = target.id; s.tx = target.x; s.ty = target.y; }
         const a = Math.atan2(s.ty - s.y, s.tx - s.x), desired = Math.atan2(s.vy, s.vx), diff = Math.atan2(Math.sin(a - desired), Math.cos(a - desired));
-        const speed = Math.min(950, Math.hypot(s.vx, s.vy) + 1600 * dt);
-        const na = desired + clamp(diff, -5.6 * dt, 5.6 * dt);
+        const turn = s.turn || 5.6, speed = Math.min(s.maxSpeed || 950, Math.hypot(s.vx, s.vy) + (s.accel || 1600) * dt);
+        const na = desired + clamp(diff, -turn * dt, turn * dt);
         s.vx = Math.cos(na) * speed; s.vy = Math.sin(na) * speed;
-        if (Math.random() < dt * 60) sparks.push({ x: s.x, y: s.y, vx: rand(-15, 15), vy: rand(5, 40), life: .3, max: .3, size: rand(1.2, 2.4), color: s.color, drag: 2 });
+        if (Math.random() < dt * 60) sparks.push({ x: s.x, y: s.y, vx: rand(-15, 15), vy: rand(5, 40), life: .3, max: .3, size: s.kind === "missile" ? rand(1, 1.8) : rand(1.2, 2.4), color: s.color, drag: 2 });
       }
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.life <= 0 || s.y < -45 || s.y > H + 20 || s.x < -30 || s.x > W + 30) { pShots.splice(i, 1); continue; }
@@ -553,7 +691,13 @@
         if (s.homing) {
           damageEnemy(e, s.damage, true);
           burst(s.x, s.y, 12, s.color, 170, 3, .35); ring(s.x, s.y, 8, 180, .27, s.color);
-          pShots.splice(i, 1); state.shake = 3;
+          if (s.splash) {
+            // 追踪导弹命中后小范围溅射，对附近敌人造成 55% 伤害。
+            ring(s.x, s.y, 10, s.splash * 3.4, .24, s.color);
+            for (const o of pool) if (o !== e && o.hp > 0 && o.y > -20 && hit(o, s, s.splash + o.r)) damageEnemy(o, s.damage * .55, false);
+            state.shake = Math.max(state.shake, 4);
+          }
+          pShots.splice(i, 1); state.shake = Math.max(state.shake, 3);
         } else { damageEnemy(e, s.damage, true); pShots.splice(i, 1); }
         break;
       }
@@ -615,20 +759,23 @@
       if (d.magnet) { const a = angleTo(d.x, d.y, player.x, player.y); d.vx += Math.cos(a) * 1250 * dt; d.vy += Math.sin(a) * 1250 * dt; const max = Math.min(620, 150 + d.t * 75), v = Math.hypot(d.vx, d.vy); if (v > max) { d.vx *= max / v; d.vy *= max / v; } }
       else { d.vx *= Math.max(0, 1 - dt * 2); d.y += d.vy * dt; }
       d.x += d.vx * dt; d.y += d.vy * dt;
-      if (hit(d, player, d.r + 22)) { collectDrop(d); continue; }
+      // 拾取后立即移出数组，避免同一枚道具在重叠期间被连续多帧重复结算。
+      if (hit(d, player, d.r + 22)) { collectDrop(d); drops.splice(i, 1); continue; }
       if (d.y > H + 25) drops.splice(i, 1);
     }
   }
   function hurtPlayer() {
     if (player.invuln > 0 || state.mode !== "playing") return;
     state.lives--; state.combo = 0; state.comboTime = 0; state.charging = false; state.charge = 1; state.chargeReady = false; state.chargeTime = 0;
+    const downgraded = player.weapon.lv > 1;
+    if (downgraded) player.weapon.lv--; // 受击掉 1 级武器，但不退回 1 级
     state.shake = 12; state.flash = .28; state.hitFreeze = .065;
     burst(player.x, player.y, 27, "#ffce95", 275, 3, .64); burst(player.x, player.y, 16, "#fb657d", 185, 2.6, .47); ring(player.x, player.y, 12, 195, .4, "#ffc996");
     sfx("hurt");
     if (state.lives <= 0) { finishGame(false); return; }
     player.x = W / 2; player.y = H - 114; player.invuln = STAGES[state.stage].respawnInvuln; player.bombTimer = .7;
     for (let i = eShots.length - 1; i >= 0; i--) if (hit(eShots[i], player, 115)) { burst(eShots[i].x, eShots[i].y, 2, "#bdf5f0", 90, 2, .18); eShots.splice(i, 1); }
-    setMessage("机体受损 · 剩余 " + state.lives + " 次", "#ffc6ae", 1.7);
+    setMessage("机体受损 · 剩余 " + state.lives + " 次" + (downgraded ? " · 武器降至 Lv." + player.weapon.lv : ""), "#ffc6ae", 1.7);
   }
 
   // ---- Rendering --------------------------------------------------------------------------------
@@ -787,6 +934,15 @@
         glow(0, 0, 25, col + "77");
         ctx.rotate(a + Math.PI / 2); ctx.fillStyle = "#e4fffb"; poly([[0, -15], [7, 0], [0, 12], [-7, 0]], "#dcfffb"); poly([[0, -12], [3, 0], [0, 7], [-3, 0]], col);
         ctx.fillStyle = "#fff"; ctx.fillRect(-1, -8, 2, 5); ctx.globalAlpha = .6; ctx.fillStyle = col; ctx.fillRect(-10, -2, 3, 3); ctx.fillRect(7, 1, 3, 3);
+      } else if (s.kind === "missile") {
+        // 追踪导弹：细长弹体 + 橙色尾翼，朝速度方向旋转。
+        glow(0, 0, 22, s.color + "8c");
+        ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
+        ctx.fillStyle = "#ff9f6e"; ctx.fillRect(-6, 5, 3, 6); ctx.fillRect(3, 5, 3, 6);
+        poly([[0, -13], [5, -3], [5, 7], [0, 12], [-5, 7], [-5, -3]], "#eaffdf");
+        poly([[0, -10], [3, -2], [3, 6], [0, 9], [-3, 6], [-3, -2]], s.color);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(-1, -8, 2, 6);
+        ctx.fillStyle = "#ffd9a8"; ctx.fillRect(-1.5, 12, 3, 4 + (state.ticks % 4));
       } else if (s.homing) {
         ctx.globalAlpha = 1;
         glow(0, 0, 28, s.color + "99");
@@ -798,6 +954,11 @@
         glow(0, 0, 12, "#aae4ff66"); ctx.fillStyle = "#a9d7ff"; ctx.fillRect(-4, -6, 8, 14); ctx.fillStyle = "#f5feff"; ctx.fillRect(-2, -8, 4, 14);
       } else if (s.kind === "side") {
         ctx.fillStyle = "#83d4f7"; ctx.fillRect(-2, -8, 4, 11); ctx.fillStyle = "#e0fbff"; ctx.fillRect(-1, -8, 2, 8);
+      } else if (s.kind === "pellet") {
+        // 散弹：橙色小弹丸，沿速度方向拉长。
+        glow(0, 0, 10, "#ffb45c66");
+        ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
+        ctx.fillStyle = "#ffb45c"; ctx.fillRect(-2.5, -6, 5, 12); ctx.fillStyle = "#fff3d9"; ctx.fillRect(-1, -7, 2, 9);
       } else {
         glow(0, 0, 12, SHIPS[state.ship].colors[0] + "59"); ctx.fillStyle = SHIPS[state.ship].colors[0]; ctx.fillRect(-3, -9, 6, 18); ctx.fillStyle = "#effffc"; ctx.fillRect(-1, -11, 2, 15);
       }
@@ -813,8 +974,20 @@
   }
   function drawDrops() {
     for (const d of drops) {
-      const col = BONUS[d.kind][1], x = d.x, y = d.y + Math.sin(d.t * 5) * 2;
+      const isWeapon = d.kind[0] === "w";
+      const spec = isWeapon ? WEAPONS[Number(d.kind[1]) - 1] : null;
+      const col = isWeapon ? spec.color : BONUS[d.kind][1], x = d.x, y = d.y + Math.sin(d.t * 5) * 2;
       ctx.save(); ctx.translate(x, y);
+      if (isWeapon) {
+        // 数字道具：旋转虚线外环 + 实心圆盘 + 武器编号，颜色与 HUD 武器标识一致。
+        glow(0, 0, d.r + 16, col + "55");
+        ctx.save(); ctx.rotate(d.t * 1.6); ctx.strokeStyle = col; ctx.globalAlpha = .6; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(0, 0, d.r + 6, 0, TAU); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = "#071426e6"; ctx.beginPath(); ctx.arc(0, 0, d.r + 2, 0, TAU); ctx.fill();
+        ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, d.r + 1, 0, TAU); ctx.stroke();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, d.r - 3, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#061426"; ctx.font = "900 19px ui-monospace, 'SF Mono', Menlo, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(spec.id), 0, 1.5);
+        ctx.restore(); continue;
+      }
       glow(0, 0, d.r + 14, col + "44");
       if (d.kind === "gem") {
         ctx.rotate(Math.PI / 4); ctx.fillStyle = "#ffd67c"; ctx.fillRect(-6, -6, 12, 12); ctx.fillStyle = "#fff8c9"; ctx.fillRect(-4, -4, 5, 5); ctx.strokeStyle = "#b7803e"; ctx.lineWidth = 1; ctx.strokeRect(-6, -6, 12, 12);
@@ -827,6 +1000,34 @@
         if (d.kind === "heal") { ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(-3, -2); ctx.arc(-3.5, 2, 3.5, 0, Math.PI); ctx.lineTo(0, 7); ctx.lineTo(3.5, 5); ctx.arc(3.5, 2, 3.5, 0, Math.PI); ctx.closePath(); ctx.fill(); }
         if (d.kind === "shield") { ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(6, -4); ctx.lineTo(5, 2); ctx.lineTo(0, 7); ctx.lineTo(-5, 2); ctx.lineTo(-6, -4); ctx.closePath(); ctx.fill(); }
       }
+      ctx.restore();
+    }
+  }
+  function drawLaser() {
+    if (!player || state.mode === "menu" || (state.mode === "end" && state.lives <= 0) || player.weapon.type !== 2) return;
+    const col = WEAPONS[2].color, t = state.time, top = -20, bottom = player.y - 14;
+    if (bottom <= top) return;
+    for (const b of laserBeams(player.weapon.lv)) {
+      const pulse = 1 + Math.sin(t * 34 + b.x) * .07, hw = b.w * .5 * pulse;
+      const g = ctx.createLinearGradient(b.x - hw * 1.6, 0, b.x + hw * 1.6, 0);
+      g.addColorStop(0, "rgba(255,127,208,0)"); g.addColorStop(.5, col); g.addColorStop(1, "rgba(255,127,208,0)");
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = .5; ctx.fillStyle = g; ctx.fillRect(b.x - hw * 1.6, top, hw * 3.2, bottom - top);
+      ctx.globalAlpha = .92; ctx.fillStyle = "#fff3fb"; ctx.fillRect(b.x - hw * .32, top, hw * .64, bottom - top);
+      ctx.restore();
+      glow(b.x, bottom, b.w * 1.5, col + "aa");
+    }
+  }
+  function drawOrbs() {
+    if (!player || state.mode === "menu" || (state.mode === "end" && state.lives <= 0) || player.weapon.type !== 4) return;
+    const col = WEAPONS[4].color;
+    for (const o of orbPositions()) {
+      ctx.save(); ctx.translate(o.x, o.y);
+      glow(0, 0, 22, col + "77");
+      ctx.rotate(o.a * 2.4);
+      ctx.fillStyle = "#fff6cf"; poly([[0, -11], [8, 0], [0, 11], [-8, 0]], "#fff6cf");
+      ctx.fillStyle = col; poly([[0, -7], [5, 0], [0, 7], [-5, 0]], col);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(-1.5, -3, 3, 3);
       ctx.restore();
     }
   }
@@ -886,7 +1087,7 @@
       for (const d of drops) drawDrops();
       for (const e of enemies) if (e.delay <= 0) drawEnemy(e);
       if (state.boss) drawEnemy(state.boss);
-      drawBulletsAndShots(); drawPlayer(); drawEffects();
+      drawBulletsAndShots(); drawLaser(); drawPlayer(); drawOrbs(); drawEffects();
       drawInGameText();
     }
     if (state.flash > 0) { ctx.fillStyle = `rgba(213,251,255,${state.flash * .42})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
@@ -896,9 +1097,17 @@
   function syncHud(force = false) {
     const stage = STAGES[state.stage];
     // 只在真正变化的字段上重建 DOM，避免自动蓄力期间每帧刷新整块 HUD。
-    const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, state.ship, state.boss ? (state.boss.entering ? "enter" : Math.ceil(state.boss.hp / state.boss.maxHp * 100)) : "-", state.mode].join("|");
+    const wKey = player ? player.weapon.type + ":" + player.weapon.lv : "0:1";
+    const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, state.ship, wKey, state.boss ? (state.boss.entering ? "enter" : Math.ceil(state.boss.hp / state.boss.maxHp * 100)) : "-", state.mode].join("|");
     if (force || key !== lastHud) {
       lastHud = key;
+      if (force || wKey !== lastWeaponKey) {
+        lastWeaponKey = wKey;
+        const spec = WEAPONS[player.weapon.type], lv = player.weapon.lv;
+        $("weaponChip").style.setProperty("--wc", spec.color);
+        $("weaponNum").textContent = spec.id; $("weaponName").textContent = spec.name; $("weaponLv").textContent = "Lv." + lv;
+        $("weaponPips").innerHTML = Array.from({ length: MAX_LV }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("");
+      }
       $("score").textContent = fmt(state.score); $("best").textContent = fmt(Math.max(state.best, state.score));
       $("comboLabel").textContent = state.combo >= 2 ? `×${(1 + Math.min(4, Math.floor(state.combo / 6) * .25)).toFixed(2)}  ·  ${state.combo} 连击` : "";
       $("stageLabel").textContent = state.boss ? `BOSS · 第 ${state.stage + 1} 空域` : `0${state.stage + 1} / 0${STAGES.length} · ${stage.name} · ${state.wave}/${stage.waves}`;
@@ -994,6 +1203,6 @@
     update(dt); render(); requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
-  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy };
+  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES, WEAPONS, MAX_LV }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.lv = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
   requestAnimationFrame(frame);
 })();
