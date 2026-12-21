@@ -6,7 +6,7 @@
 
 | 游戏 | 目录 | 简介 | 在线试玩 |
 | --- | --- | --- | --- |
-| 星穹突围 · Skybound | [`skybound/`](skybound/) | 竖版像素街机飞行射击：三架战机、四段空域、Boss 战、自动开火、五种数字道具武器（可换枪升级） | [点此试玩](https://wbapp-jt1xkobngvc5qqikci3jn4.apps.workbuddy.host/?sharecode=SLHHIIGBKA) |
+| 星穹突围 · Skybound | [`skybound/`](skybound/) | 竖版像素街机飞行射击：三架战机、四段空域、Boss 战、自动开火、五种数字道具武器（各自独立等级，每吃一个升一级） | [点此试玩](https://wbapp-jt1xkobngvc5qqikci3jn4.apps.workbuddy.host/?sharecode=SLHHIIGBKA) |
 
 ## 怎么玩
 

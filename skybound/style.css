@@ -88,9 +88,15 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .weapon-title em { font: 8px var(--mono); color: #8c9b9b; font-style: normal; letter-spacing: 1px; white-space: nowrap; }
 .weapon-list { display: grid; gap: 6px; }
 .weapon-item { display: flex; align-items: center; gap: 9px; }
+.weapon-item > span { min-width: 0; flex: 1; }
 .weapon-item b { flex: none; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--mono); color: #061426; background: var(--wc, #5fe9ff); box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #d5e0dc; }
 .weapon-item strong { display: block; font-size: 10px; font-weight: 650; color: #22383e; line-height: 1.35; }
 .weapon-item small { display: block; font-size: 9px; color: #74878c; line-height: 1.4; }
+.weapon-item strong .wtag { display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 3px; background: #dceeea; color: #2a7b73; font-size: 8px; font-weight: 650; line-height: 1.5; vertical-align: 1px; }
+.weapon-item em.wlv { flex: none; font: 700 9px/1 var(--mono); font-style: normal; color: #8a9c9f; white-space: nowrap; }
+.weapon-item.cur b { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2ca69c; }
+.weapon-item.cur em.wlv { color: #1b7f76; }
+.weapon-item em.wlv.max { color: #b0762b; }
 .weapon-note { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid #e3e8e3; font-size: 9px; line-height: 1.75; color: #62777c; }
 .game-column { min-width: 0; }
 .game-frame { background: #19283a; border-radius: 18px; padding: 8px 8px 0; box-shadow: 0 15px 30px -17px #0b1529, 0 2px 0 #6c8083; position: relative; }
@@ -128,10 +134,13 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .weapon-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.12; }
 .weapon-copy em { font-style: normal; font-size: 9px; font-weight: 700; color: #f0fdff; letter-spacing: .3px; }
 .weapon-copy small { font: 7px var(--mono); color: #a8c9da; letter-spacing: .4px; }
-.weapon-pips { display: flex; gap: 2px; align-items: flex-end; margin-left: 1px; }
-.weapon-pips i { width: 3px; height: 5px; border-radius: 1px; background: #29405a; }
-.weapon-pips i:nth-child(2) { height: 7px; } .weapon-pips i:nth-child(3) { height: 9px; } .weapon-pips i:nth-child(4) { height: 11px; } .weapon-pips i:nth-child(5) { height: 13px; }
-.weapon-pips i.on { background: var(--wc, #5fe9ff); box-shadow: 0 0 5px var(--wc, #5fe9ff); }
+.weapon-arsenal { display: flex; gap: 3px; align-items: flex-end; margin-left: 2px; padding-left: 6px; border-left: 1px solid #7fa4b74d; }
+.weapon-arsenal > i { display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; font-style: normal; opacity: .55; transition: opacity .15s, transform .15s; }
+.weapon-arsenal > i.cur { opacity: 1; transform: translateY(-1px); }
+.weapon-arsenal s { text-decoration: none; font: 700 6px/1 var(--mono); color: #9bb9cb; }
+.weapon-arsenal > i.cur s { color: #ffffff; }
+.weapon-arsenal u { display: block; width: 4px; height: 3px; border-radius: 1px; background: #24394e; text-decoration: none; }
+.weapon-arsenal u.on { background: var(--wc, #5fe9ff); box-shadow: 0 0 4px var(--wc, #5fe9ff); }
 .overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; color: #f5fbff; text-align: center; }
 .menu-overlay { background: radial-gradient(ellipse at 50% 28%, #1a3e536e, transparent 58%), linear-gradient(180deg, #081323dc, #0a162eec); }
 .menu-content { width: 100%; padding: 14px 18px; }
@@ -248,8 +257,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .hud-center { min-width: 106px; } .sector-pill { font-size: 7px; padding: 3px 5px; } #comboLabel { font-size: 10px; }
   .hud-bottom { bottom: 13px; left: 12px; right: 12px; } .charge-meter { width: 71px; }
   .weapon-chip { padding: 2px 6px 2px 2px; gap: 4px; } .weapon-chip > b { width: 18px; height: 18px; font-size: 11px; }
-  .weapon-copy em { font-size: 8px; } .weapon-copy small { font-size: 6px; } .weapon-pips i { width: 2px; } .weapon-pips i:nth-child(1) { height: 4px; } .weapon-pips i:nth-child(2) { height: 5px; } .weapon-pips i:nth-child(3) { height: 7px; } .weapon-pips i:nth-child(4) { height: 8px; } .weapon-pips i:nth-child(5) { height: 10px; }
-  .weapon-card { margin-top: 10px; padding: 12px 11px 10px; } .weapon-list { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .weapon-copy em { font-size: 8px; } .weapon-copy small { font-size: 6px; }
+  .weapon-arsenal { gap: 2px; padding-left: 4px; margin-left: 1px; } .weapon-arsenal u { width: 3px; height: 2px; } .weapon-arsenal s { font-size: 5px; }
+  .weapon-card { margin-top: 10px; padding: 12px 11px 10px; } .weapon-list { grid-template-columns: 1fr; gap: 7px; } .weapon-item { gap: 8px; } .weapon-item em.wlv { font-size: 8px; }
 }
 @media (max-height: 650px) and (orientation: landscape) and (max-width: 900px) {
   .screen { height: min(86vh, 520px); width: auto; max-width: 100%; margin: auto; } .game-frame { width: fit-content; margin: auto; }

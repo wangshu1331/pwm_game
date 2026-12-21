@@ -41,13 +41,13 @@
         <div class="weapon-card">
           <div class="weapon-title"><span>数字道具 · 五种武器</span><em>NUMBER DROPS</em></div>
           <div class="weapon-list">
-            <div class="weapon-item"><b style="--wc:#5fe9ff">1</b><span><strong>脉冲弹</strong><small>均衡连射 · 等级越高弹道越多</small></span></div>
-            <div class="weapon-item"><b style="--wc:#ffb45c">2</b><span><strong>散弹</strong><small>近距扇形爆发 · 弹丸多、射程短</small></span></div>
-            <div class="weapon-item"><b style="--wc:#ff7fd0">3</b><span><strong>激光</strong><small>持续光束穿透 · 等级越高光束越粗</small></span></div>
-            <div class="weapon-item"><b style="--wc:#9dff8a">4</b><span><strong>追踪导弹</strong><small>自动锁定 · 命中后溅射爆炸</small></span></div>
-            <div class="weapon-item"><b style="--wc:#ffe36e">5</b><span><strong>旋转弹</strong><small>环绕机体旋转 · 可撞毁敌弹</small></span></div>
+            <div class="weapon-item cur" id="witem0"><b style="--wc:#5fe9ff">1</b><span><strong>脉冲弹 <small class="wtag">普通子弹</small></strong><small>均衡连射 · 等级越高弹道越多</small></span><em class="wlv" id="wlv0">Lv.1</em></div>
+            <div class="weapon-item" id="witem1"><b style="--wc:#ffb45c">2</b><span><strong>散弹</strong><small>近距扇形爆发 · 弹丸多、射程短</small></span><em class="wlv" id="wlv1">Lv.1</em></div>
+            <div class="weapon-item" id="witem2"><b style="--wc:#ff7fd0">3</b><span><strong>激光</strong><small>持续光束穿透 · 等级越高光束越粗</small></span><em class="wlv" id="wlv2">Lv.1</em></div>
+            <div class="weapon-item" id="witem3"><b style="--wc:#9dff8a">4</b><span><strong>追踪导弹</strong><small>自动锁定 · 命中后溅射爆炸</small></span><em class="wlv" id="wlv3">Lv.1</em></div>
+            <div class="weapon-item" id="witem4"><b style="--wc:#ffe36e">5</b><span><strong>旋转弹</strong><small>环绕机体旋转 · 可撞毁敌弹</small></span><em class="wlv" id="wlv4">Lv.1</em></div>
           </div>
-          <p class="weapon-note">拾取同号道具或粉色「+」为当前武器升 1 级（最高 Lv.5）；拾取异号直接换枪并保留等级；受击掉 1 级。</p>
+          <p class="weapon-note">数字道具等级各自独立：每吃一个对应编号，该武器就升 1 级并换装（最高 Lv.5），换枪不会带走等级。粉色「+」只升级普通子弹（1 号脉冲弹）。受击时当前武器掉 1 级。</p>
         </div>
         <div class="tip-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v5m0 3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><p><b>靠近敌弹会擦弹</b><br>在危险边缘拿分数；看见带数字的道具就吃，换枪升级全靠它。</p></div>
       </aside>
@@ -61,7 +61,7 @@
             <div class="hud" id="hud" aria-hidden="true">
               <div class="hud-top"><div><small>SCORE / 得分</small><strong id="score">000000</strong></div><div class="hud-center"><span class="sector-pill" id="stageLabel">01 / 04 · 晨曦外环</span><em id="comboLabel"></em></div><div class="hud-right"><small>BEST / 最高</small><strong id="best">000000</strong></div></div>
               <div class="boss-hud" id="bossHud"><div><span id="bossName">赤曜旗舰</span><b id="bossPct">100%</b></div><div class="boss-bar"><i id="bossFill"></i></div></div>
-              <div class="hud-bottom"><div class="lives" id="lives" aria-label="剩余生命"></div><div class="weapon-chip" id="weaponChip" title="当前武器"><b id="weaponNum">1</b><span class="weapon-copy"><em id="weaponName">脉冲弹</em><small id="weaponLv">Lv.1</small></span><span class="weapon-pips" id="weaponPips" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></span></div><div class="charge-meter"><div class="charge-label"><span>超载</span><b id="chargeText">READY</b></div><div class="charge-track"><i id="chargeFill"></i></div></div></div>
+              <div class="hud-bottom"><div class="lives" id="lives" aria-label="剩余生命"></div><div class="weapon-chip" id="weaponChip" title="当前武器"><b id="weaponNum">1</b><span class="weapon-copy"><em id="weaponName">脉冲弹</em><small id="weaponLv">Lv.1</small></span><span class="weapon-arsenal" id="weaponPips" aria-hidden="true"><i class="cur" style="--wc:#5fe9ff"><s>1</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ffb45c"><s>2</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ff7fd0"><s>3</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#9dff8a"><s>4</s><u class="on"></u><u></u><u></u><u></u><u></u></i><i style="--wc:#ffe36e"><s>5</s><u class="on"></u><u></u><u></u><u></u><u></u></i></span></div><div class="charge-meter"><div class="charge-label"><span>超载</span><b id="chargeText">READY</b></div><div class="charge-track"><i id="chargeFill"></i></div></div></div>
             </div>
 
             <div class="overlay menu-overlay" id="startScreen">
@@ -101,10 +101,11 @@
                 <small class="modal-eyebrow">FLIGHT MANUAL</small><h2>飞行手册</h2>
                 <div class="help-line"><kbd>W A S D</kbd> / 方向键 <span>移动战机，可斜向飞行</span></div>
                 <div class="help-line"><kbd>AUTO</kbd> <span>主炮自动连射，追踪弹自动蓄力后发射，不需要按键开火</span></div>
-                <div class="help-line"><kbd>1-5</kbd> <span>数字道具即武器：1 脉冲弹 / 2 散弹 / 3 激光 / 4 追踪导弹 / 5 旋转弹。拾取同号或粉色「+」升级，最高 Lv.5</span></div>
+                <div class="help-line"><kbd>1-5</kbd> <span>数字道具即武器：1 脉冲弹（普通子弹）/ 2 散弹 / 3 激光 / 4 追踪导弹 / 5 旋转弹。五种武器等级各自独立，每吃一个对应编号就升 1 级并换装，最高 Lv.5</span></div>
+                <div class="help-line"><kbd>+</kbd> <span>粉色「+」道具只升级普通子弹（1 号脉冲弹），与道具弹等级分开计算</span></div>
                 <div class="help-line"><kbd>K</kbd> / <kbd>Shift</kbd> <span>释放超载冲击，清空敌弹并伤害附近敌机</span></div>
                 <div class="help-line"><kbd>P</kbd> / <kbd>Esc</kbd> <span>暂停；<kbd>M</kbd> 开关音效</span></div>
-                <p class="help-tip">触屏：按住画面拖动来移动，点右下角「超载」按钮释放冲击。拾取异号数字道具会直接换枪并保留当前等级，受击会掉 1 级。每架战机有 3 次重生机会，受击后短暂无敌。穿越弹幕边缘触发「擦弹」，连续击坠可提高得分倍率。</p>
+                <p class="help-tip">触屏：按住画面拖动来移动，点右下角「超载」按钮释放冲击。换枪不会带走等级，切回旧武器时它的等级还在；受击时当前武器掉 1 级。每架战机有 3 次重生机会，受击后短暂无敌。穿越弹幕边缘触发「擦弹」，连续击坠可提高得分倍率。</p>
                 <button class="primary-button" id="closeHelpButton" type="button">明白，准备起飞</button>
               </div>
             </div>

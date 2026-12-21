@@ -213,7 +213,8 @@
     Object.assign(state, { mode: "playing", score: 0, lives: 3, kills: 0, maxCombo: 0, combo: 0, comboTime: 0, wave: 1, stage: 0, stageTime: 0, stageStart: 0, sector: 0, bannerTime: 0, messageTime: 0, charge: 1, charging: false, chargeTime: 0, chargeReady: false, boss: null, bossSummon: 0, bossAnnounced: false, shake: 0, flash: 0, hitFreeze: 0, time: 0, scroll: 0 });
     enemies = []; pShots = []; eShots = []; drops = []; sparks = []; rings = []; floaters = [];
     drag = null; spawnScenery();
-    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, lv: 1, spin: 0, beamT: 0, orbCd: 0 } };
+    // levels 为五种武器各自独立的等级（索引 = 武器编号 - 1）；普通子弹（1 号脉冲弹）与道具弹分开计算。
+    player = { x: W / 2, y: H - 122, r: SHIPS[state.ship].radius, ship: SHIPS[state.ship], invuln: 2.1, gunTimer: 0, shots: 0, bombTimer: 1.15, shield: 0, weapon: { type: 0, levels: [1, 1, 1, 1, 1], spin: 0, beamT: 0, orbCd: 0 } };
     for (const id of ["startScreen", "pauseScreen", "endScreen", "helpScreen"]) $(id).hidden = true;
     $("hud").setAttribute("aria-hidden", "false"); $("flightStatus").textContent = "飞行中";
     canvas.focus({ preventScroll: true });
@@ -312,23 +313,25 @@
 
   // ---- 数字武器系统 ---------------------------------------------------------------------------
   // 每帧由 updateWeapon 调度当前武器；武器 1~5 对应掉落物上的数字。
+  // 每种武器各自记录等级（player.weapon.levels），换枪不会把等级带过去。
+  function curLv() { return player.weapon.levels[player.weapon.type]; }
   function updateWeapon(dt, ship) {
-    const w = player.weapon;
-    w.spin += dt * (2.3 + w.lv * 0.22);
+    const w = player.weapon, lv = curLv();
+    w.spin += dt * (2.3 + lv * 0.22);
     if (state.hitFreeze > 0) return;
     if (w.type === 0) {
-      // 1 · 脉冲弹：默认主炮，保留三架战机各自的射击手感。
-      if (player.gunTimer <= 0) { player.gunTimer = ship.cd; player.shots++; firePulse(player.x, player.y, ship, w.lv); sfx("shoot"); }
+      // 1 · 脉冲弹：默认主炮（普通子弹），保留三架战机各自的射击手感。
+      if (player.gunTimer <= 0) { player.gunTimer = ship.cd; player.shots++; firePulse(player.x, player.y, ship, lv); sfx("shoot"); }
     } else if (w.type === 1) {
       // 2 · 散弹：近距离扇形爆发，弹丸飞一段距离后消散。
-      if (player.gunTimer <= 0) { player.gunTimer = 0.3 - w.lv * 0.012; player.shots++; fireScatter(player.x, player.y, w.lv); sfx("shoot"); }
+      if (player.gunTimer <= 0) { player.gunTimer = 0.3 - lv * 0.012; player.shots++; fireScatter(player.x, player.y, lv); sfx("shoot"); }
     } else if (w.type === 2) {
       // 3 · 激光：持续光束，逐帧结算伤害。
       w.beamT += dt; if (w.beamT >= 0.085) { w.beamT = 0; sfx("beam"); }
       updateLaser(dt);
     } else if (w.type === 3) {
       // 4 · 追踪导弹：自动锁定最近目标，命中后小范围溅射。
-      if (player.gunTimer <= 0) { player.gunTimer = 0.68 - w.lv * 0.05; player.shots++; fireMissiles(player.x, player.y, w.lv, player.shots); sfx("missile"); }
+      if (player.gunTimer <= 0) { player.gunTimer = 0.68 - lv * 0.05; player.shots++; fireMissiles(player.x, player.y, lv, player.shots); sfx("missile"); }
     } else {
       // 5 · 旋转弹：能量球环绕机体，撞击敌人并撞毁敌弹。
       updateOrbs(dt);
@@ -370,7 +373,7 @@
   }
   function updateLaser(dt) {
     const top = -30, bottom = player.y - 16, pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies;
-    for (const b of laserBeams(player.weapon.lv)) {
+    for (const b of laserBeams(curLv())) {
       const half = b.w / 2;
       for (const e of pool) {
         if (e.hp <= 0 || e.y < -25 || e.y - e.r > bottom) continue;
@@ -390,8 +393,8 @@
     }
   }
   function orbPositions() {
-    const w = player.weapon, count = w.lv + 1, radius = 42 + w.lv * 4, out = [];
-    for (let i = 0; i < count; i++) { const a = w.spin + i * TAU / count; out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a }); }
+    const lv = curLv(), count = lv + 1, radius = 42 + lv * 4, out = [];
+    for (let i = 0; i < count; i++) { const a = player.weapon.spin + i * TAU / count; out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a }); }
     return out;
   }
   function updateOrbs(dt) {
@@ -403,7 +406,7 @@
       for (const o of orbs) if (hit(s, o, s.r + 11)) { burst(s.x, s.y, 2, col, 70, 2, .2); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
     }
     if (w.orbCd > 0) return;
-    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 2.4 + w.lv * 0.9;
+    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 2.4 + curLv() * 0.9;
     for (const o of orbs) {
       let struck = false;
       for (const e of pool) {
@@ -566,10 +569,10 @@
     }
   }
   function rollWeaponToken() {
-    const cur = player ? player.weapon.type : 0, lv = player ? player.weapon.lv : 1;
-    // 当前武器已满级时不再掉落同号道具，避免“只能加分”的空掉落。
-    const choices = lv >= MAX_LV ? [0, 1, 2, 3, 4].filter(i => i !== cur) : [0, 1, 2, 3, 4];
-    return "w" + (pick(choices) + 1);
+    // 只掉落还没满级的武器道具；五种都满级时才允许掉任意编号（转为满级奖励分）。
+    const levels = player ? player.weapon.levels : null;
+    const pool = levels ? [0, 1, 2, 3, 4].filter(i => levels[i] < MAX_LV) : [0, 1, 2, 3, 4];
+    return "w" + (pick(pool.length ? pool : [0, 1, 2, 3, 4]) + 1);
   }
   function maybeDrop(e) {
     const roll = Math.random();
@@ -590,25 +593,31 @@
     if (!kind) return;
     drops.push({ kind, x: clamp(e.x, 30, W - 30), y: e.y, vx: rand(-26, 26), vy: 92, r: kind === "gem" ? 10 : 15, t: rand(0, 6), magnet: false });
   }
-  // 拾取数字道具：异号切换武器（保留当前等级），同号升级；UP 道具（power）直接给当前武器升 1 级。
+  // 拾取数字道具：该编号的武器自己的等级 +1（每吃一个升一级）并换装为它；每种武器等级独立保存，换枪不会带走。
   function pickWeapon(type, d = player) {
-    const w = player.weapon, spec = WEAPONS[type];
-    if (w.type === type) {
-      if (w.lv < MAX_LV) { w.lv++; setMessage(`${spec.name} 升级 · Lv.${w.lv}`, spec.color, 1.5); sfx("weapon"); }
-      else { addScore(800, d.x, d.y - 8); setMessage(`${spec.name} 已满级 · 奖励 +800`, spec.color, 1.3); sfx("pickup"); }
-    } else {
-      w.type = type; w.beamT = 0; w.orbCd = 0; player.gunTimer = 0;
-      setMessage(`武器切换 · ${spec.id} ${spec.name}${w.lv > 1 ? " Lv." + w.lv : ""}`, spec.color, 1.5);
+    const w = player.weapon, spec = WEAPONS[type], same = w.type === type, lv = w.levels[type];
+    if (lv < MAX_LV) {
+      w.levels[type] = lv + 1;
+      setMessage(same ? `${spec.name} 升级 · Lv.${lv + 1}` : `换装 ${spec.id} ${spec.name} · Lv.${lv + 1}`, spec.color, 1.55);
       sfx("weapon");
+    } else {
+      addScore(800, d.x, d.y - 8);
+      setMessage(same ? `${spec.name} 已满级 · 奖励 +800` : `换装 ${spec.id} ${spec.name} Lv.${MAX_LV} · 满级 +800`, spec.color, 1.4);
+      sfx("pickup");
     }
+    if (!same) { w.type = type; w.beamT = 0; w.orbCd = 0; player.gunTimer = 0; }
     addScore(150, d.x, d.y - 8);
     ring(player.x, player.y, 10, 96, .36, spec.color);
     burst(player.x, player.y, 10, spec.color, 120, 2.4, .4);
   }
+  // 粉色「+」道具只强化普通子弹（1 号脉冲弹），与道具弹等级分开计算。
   function upgradeWeapon(d = player) {
-    const w = player.weapon, spec = WEAPONS[w.type];
-    if (w.lv < MAX_LV) { w.lv++; addScore(120, d.x, d.y - 8); setMessage(`火力升级 · ${spec.name} Lv.${w.lv}`, "#ffc6dc", 1.5); sfx("weapon"); }
-    else { addScore(800, d.x, d.y - 8); setMessage("火力已满级 · 奖励 +800", "#ffc6dc", 1.3); sfx("pickup"); }
+    const w = player.weapon, lv = w.levels[0];
+    if (lv < MAX_LV) {
+      w.levels[0] = lv + 1; addScore(120, d.x, d.y - 8);
+      setMessage(w.type === 0 ? `脉冲弹 升级 · Lv.${lv + 1}` : `普通子弹升级 · 脉冲弹 Lv.${lv + 1}`, "#ffc6dc", 1.55);
+      sfx("weapon");
+    } else { addScore(800, d.x, d.y - 8); setMessage("普通子弹已满级 · 奖励 +800", "#ffc6dc", 1.3); sfx("pickup"); }
     ring(player.x, player.y, 10, 86, .34, "#ffc6dc");
   }
   function collectDrop(d) {
@@ -767,15 +776,16 @@
   function hurtPlayer() {
     if (player.invuln > 0 || state.mode !== "playing") return;
     state.lives--; state.combo = 0; state.comboTime = 0; state.charging = false; state.charge = 1; state.chargeReady = false; state.chargeTime = 0;
-    const downgraded = player.weapon.lv > 1;
-    if (downgraded) player.weapon.lv--; // 受击掉 1 级武器，但不退回 1 级
+    // 受击只降当前这把武器的等级，其它武器的等级不受影响。
+    const curType = player.weapon.type, downgraded = player.weapon.levels[curType] > 1;
+    if (downgraded) player.weapon.levels[curType]--;
     state.shake = 12; state.flash = .28; state.hitFreeze = .065;
     burst(player.x, player.y, 27, "#ffce95", 275, 3, .64); burst(player.x, player.y, 16, "#fb657d", 185, 2.6, .47); ring(player.x, player.y, 12, 195, .4, "#ffc996");
     sfx("hurt");
     if (state.lives <= 0) { finishGame(false); return; }
     player.x = W / 2; player.y = H - 114; player.invuln = STAGES[state.stage].respawnInvuln; player.bombTimer = .7;
     for (let i = eShots.length - 1; i >= 0; i--) if (hit(eShots[i], player, 115)) { burst(eShots[i].x, eShots[i].y, 2, "#bdf5f0", 90, 2, .18); eShots.splice(i, 1); }
-    setMessage("机体受损 · 剩余 " + state.lives + " 次" + (downgraded ? " · 武器降至 Lv." + player.weapon.lv : ""), "#ffc6ae", 1.7);
+    setMessage("机体受损 · 剩余 " + state.lives + " 次" + (downgraded ? " · 武器降至 Lv." + player.weapon.levels[curType] : ""), "#ffc6ae", 1.7);
   }
 
   // ---- Rendering --------------------------------------------------------------------------------
@@ -1007,7 +1017,7 @@
     if (!player || state.mode === "menu" || (state.mode === "end" && state.lives <= 0) || player.weapon.type !== 2) return;
     const col = WEAPONS[2].color, t = state.time, top = -20, bottom = player.y - 14;
     if (bottom <= top) return;
-    for (const b of laserBeams(player.weapon.lv)) {
+    for (const b of laserBeams(curLv())) {
       const pulse = 1 + Math.sin(t * 34 + b.x) * .07, hw = b.w * .5 * pulse;
       const g = ctx.createLinearGradient(b.x - hw * 1.6, 0, b.x + hw * 1.6, 0);
       g.addColorStop(0, "rgba(255,127,208,0)"); g.addColorStop(.5, col); g.addColorStop(1, "rgba(255,127,208,0)");
@@ -1097,16 +1107,23 @@
   function syncHud(force = false) {
     const stage = STAGES[state.stage];
     // 只在真正变化的字段上重建 DOM，避免自动蓄力期间每帧刷新整块 HUD。
-    const wKey = player ? player.weapon.type + ":" + player.weapon.lv : "0:1";
+    const wKey = player ? player.weapon.type + ":" + player.weapon.levels.join(",") : "0:1,1,1,1,1";
     const key = [state.score, state.best, state.combo, state.lives, state.stage, state.wave, state.ship, wKey, state.boss ? (state.boss.entering ? "enter" : Math.ceil(state.boss.hp / state.boss.maxHp * 100)) : "-", state.mode].join("|");
     if (force || key !== lastHud) {
       lastHud = key;
       if (force || wKey !== lastWeaponKey) {
         lastWeaponKey = wKey;
-        const spec = WEAPONS[player.weapon.type], lv = player.weapon.lv;
+        const type = player.weapon.type, levels = player.weapon.levels, spec = WEAPONS[type];
         $("weaponChip").style.setProperty("--wc", spec.color);
-        $("weaponNum").textContent = spec.id; $("weaponName").textContent = spec.name; $("weaponLv").textContent = "Lv." + lv;
-        $("weaponPips").innerHTML = Array.from({ length: MAX_LV }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("");
+        $("weaponNum").textContent = spec.id; $("weaponName").textContent = spec.name; $("weaponLv").textContent = "Lv." + levels[type];
+        // 五列小格：每列是一种武器的独立等级，当前武器高亮。
+        $("weaponPips").innerHTML = WEAPONS.map((sp, i) => `<i class="${i === type ? "cur" : ""}" style="--wc:${sp.color}"><s>${sp.id}</s>${Array.from({ length: MAX_LV }, (_, k) => `<u class="${k < levels[i] ? "on" : ""}"></u>`).join("")}</i>`).join("");
+        // 侧栏图鉴同步显示各武器等级与当前装备。
+        WEAPONS.forEach((sp, i) => {
+          const lvEl = $("wlv" + i), itemEl = $("witem" + i);
+          if (lvEl) { lvEl.textContent = "Lv." + levels[i]; lvEl.classList.toggle("max", levels[i] >= MAX_LV); }
+          if (itemEl) itemEl.classList.toggle("cur", i === type);
+        });
       }
       $("score").textContent = fmt(state.score); $("best").textContent = fmt(Math.max(state.best, state.score));
       $("comboLabel").textContent = state.combo >= 2 ? `×${(1 + Math.min(4, Math.floor(state.combo / 6) * .25)).toFixed(2)}  ·  ${state.combo} 连击` : "";
@@ -1203,6 +1220,6 @@
     update(dt); render(); requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
-  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES, WEAPONS, MAX_LV }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.lv = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
+  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, SHIPS, STAGES, WEAPONS, MAX_LV }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
   requestAnimationFrame(frame);
 })();
