@@ -48,9 +48,9 @@
     { id: 2, key: "scatter", name: "散弹", color: "#ffb45c", desc: "近距离扇形爆发 · 等级越高弹丸越多" },
     { id: 3, key: "laser", name: "激光", color: "#ff7fd0", desc: "持续光束穿透 · 等级越高光束越粗" },
     { id: 4, key: "missile", name: "追踪导弹", color: "#9dff8a", desc: "自动锁定并溅射爆炸 · 等级越高齐射越多" },
-    { id: 5, key: "orbit", name: "旋转弹", color: "#ffe36e", desc: "环绕机体的能量球 · 可撞毁敌弹" },
-    { id: 6, key: "flame", name: "火焰弹", color: "#ff7a3d", desc: "短射程火舌穿透 · 点燃敌人持续灼烧" },
-    { id: 7, key: "ice", name: "冰冻弹", color: "#8fe3ff", desc: "冰晶弹命中冻结 · 减速敌人与 Boss" },
+    { id: 5, key: "orbit", name: "旋转弹", color: "#ffe36e", desc: "三层大范围轨道球 · 撞敌并清弹" },
+    { id: 6, key: "flame", name: "火焰弹", color: "#ff7a3d", desc: "大团火舌穿透 · 点燃敌人持续灼烧" },
+    { id: 7, key: "ice", name: "冰冻弹", color: "#8fe3ff", desc: "雪花冰晶冻结 · 冰壳包裹敌人与 Boss" },
     { id: 8, key: "thunder", name: "雷电弹", color: "#c39bff", desc: "瞬发落雷 · 沿电弧连锁多个敌人" }
   ];
   const pointer = { x: W / 2, y: H * 0.8 };
@@ -423,21 +423,21 @@
     }
   }
   function fireFlame(x, y, lv, n) {
-    // 6 · 火焰弹：短射程火舌，可穿透多个敌人并点燃它们持续灼烧（灼烧伤害与持续时间随等级提高）。
-    const count = 1 + Math.floor((lv - 1) / 2), speed = 640 + lv * 16, col = WEAPONS[5].color, life = 0.42 + lv * 0.028;
+    // 6 · 火焰弹：大团火舌，可穿透多个敌人并点燃它们持续灼烧（半径、射程与灼烧随等级提高）。
+    const count = 1 + Math.floor((lv - 1) / 2), speed = 620 + lv * 16, col = WEAPONS[5].color, life = 0.5 + lv * 0.04;
     for (let i = 0; i < count; i++) {
-      const k = i - (count - 1) / 2, off = k * 11 + (n % 2 ? 3 : -3);
+      const k = i - (count - 1) / 2, off = k * 15 + (n % 2 ? 3 : -3);
       const a = k * (0.11 + lv * 0.015) + rand(-0.035, 0.035);
-      pShots.push({ x: x + off, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 7 + lv * 0.7, damage: 1.0 + lv * 0.09, kind: "flame", pierce: true, life, maxLife: life, burn: 1.7 + lv * 0.2, burnDps: 2.0 + lv * 0.5, color: col });
+      pShots.push({ x: x + off, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 12 + lv * 1.3, damage: 1.0 + lv * 0.09, kind: "flame", pierce: true, life, maxLife: life, burn: 1.9 + lv * 0.25, burnDps: 2.2 + lv * 0.55, color: col });
     }
-    sparks.push({ x, y: y - 24, vx: rand(-16, 16), vy: rand(-95, -50), life: .16, max: .16, size: rand(2.2, 3.6), color: "#ffb347", drag: 2 });
+    for (let i = 0; i < 4; i++) sparks.push({ x: x + rand(-10, 10), y: y - 24, vx: rand(-26, 26), vy: rand(-120, -55), life: rand(.16, .28), max: .28, size: rand(2.6, 5), color: Math.random() < .5 ? "#ffb347" : "#ff6a3c", drag: 2 });
   }
   function fireIce(x, y, lv, n) {
     // 7 · 冰冻弹：冰晶弹命中后冻结减速敌人（含 Boss），碎裂时波及周围敌人。
     const count = 1 + Math.floor((lv - 1) / 2), col = WEAPONS[6].color, speed = 650, life = 0.62 + lv * 0.03, slowT = 1.8 + lv * 0.25;
     for (let i = 0; i < count; i++) {
       const k = i - (count - 1) / 2, a = k * 0.2 + (n % 2 ? 0.03 : -0.03);
-      pShots.push({ x: x + k * 12, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 6.5 + lv * 0.5, damage: 4.8 + lv * 0.32, kind: "ice", slowT, splash: 62, life, maxLife: life, color: col });
+      pShots.push({ x: x + k * 13, y: y - 18, vx: Math.sin(a) * speed, vy: -Math.cos(a) * speed, r: 9 + lv * 0.9, damage: 4.8 + lv * 0.32, kind: "ice", slowT, splash: 68, life, maxLife: life, color: col });
     }
   }
   function freeze(e, t) { e.slowT = Math.max(e.slowT || 0, t); }
@@ -480,31 +480,44 @@
     }
     return true;
   }
-  const ORB_R = 24; // 旋转弹的判定与绘制半径（放大后更醒目、也更容易打到贴近的敌人）
+  const ORB_R = 24; // 旋转弹基准半径；每层在此基础上微调，三层同时环绕
+  const ORB_RINGS = [
+    { gap: 0, count: 1, size: 0.86, spin: 1, offset: 0 },
+    { gap: 44, count: 1, size: 1, spin: -1.15, offset: .35 },
+    { gap: 96, count: 2, size: 1.14, spin: .72, offset: .7 }
+  ];
   function orbPositions() {
-    const lv = curLv(), count = lv + 1, radius = 42 + lv * 3, out = [];
-    for (let i = 0; i < count; i++) { const a = player.weapon.spin + i * TAU / count; out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a }); }
+    // 三层同心轨道：内层近身、中层过渡、外层大范围；反向旋转让覆盖更连续。
+    const lv = curLv(), base = 42 + lv * 3, out = [];
+    for (let layer = 0; layer < ORB_RINGS.length; layer++) {
+      const cfg = ORB_RINGS[layer], count = cfg.count + lv;
+      const radius = base + cfg.gap + lv * layer * 2, r = ORB_R * cfg.size;
+      for (let i = 0; i < count; i++) {
+        const a = player.weapon.spin * cfg.spin + cfg.offset + i * TAU / count;
+        out.push({ x: player.x + Math.cos(a) * radius, y: player.y + Math.sin(a) * radius, a, r, layer, radius });
+      }
+    }
     return out;
   }
   function updateOrbs(dt) {
     const w = player.weapon, orbs = orbPositions(), col = WEAPONS[4].color;
     w.orbCd = Math.max(0, w.orbCd - dt);
-    // 旋转弹可以撞毁接触到的敌弹（给少量分数，不触发擦弹）。
+    // 三层能量球都能撞毁接触到的敌弹（给少量分数，不触发擦弹）。
     for (let i = eShots.length - 1; i >= 0; i--) {
       const s = eShots[i];
-      for (const o of orbs) if (hit(s, o, s.r + ORB_R)) { burst(s.x, s.y, 3, col, 80, 2.2, .22); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
+      for (const o of orbs) if (hit(s, o, s.r + o.r)) { burst(s.x, s.y, 3, col, 80, 2.2, .22); addScore(6, s.x, s.y, false); eShots.splice(i, 1); sfx("orbit"); break; }
     }
     if (w.orbCd > 0) return;
-    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 3.9 + curLv() * 0.85;
+    const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies, dmg = 3.0 + curLv() * 0.72;
     for (const o of orbs) {
       let struck = false;
       for (const e of pool) {
-        if (e.hp <= 0 || e.y < -20 || !hit(e, o, e.r + ORB_R)) continue;
+        if (e.hp <= 0 || e.y < -20 || !hit(e, o, e.r + o.r)) continue;
         damageEnemy(e, dmg, true);
         burst(o.x, o.y, 5, col, 120, 2.4, .28);
         struck = true; break;
       }
-      if (struck) { w.orbCd = 0.12; sfx("hit"); return; }
+      if (struck) { w.orbCd = 0.1; sfx("hit"); return; }
     }
   }
   const CHARGE_TIME = 1.5; // 追踪弹自动蓄力周期（秒）
@@ -788,6 +801,8 @@
         s.vx = Math.cos(na) * speed; s.vy = Math.sin(na) * speed;
         if (Math.random() < dt * 60) sparks.push({ x: s.x, y: s.y, vx: rand(-15, 15), vy: rand(5, 40), life: .3, max: .3, size: s.kind === "missile" ? rand(1, 1.8) : rand(1.2, 2.4), color: s.color, drag: 2 });
       }
+      // 火舌沿途不断洒出火星，让扩大的火焰有持续燃烧的观感。
+      if (s.kind === "flame" && Math.random() < dt * 34) sparks.push({ x: s.x + rand(-s.r * .45, s.r * .45), y: s.y + s.r * .5, vx: rand(-30, 30), vy: rand(15, 70), life: .26, max: .26, size: rand(1.8, 3.8), color: Math.random() < .5 ? "#ffb347" : "#ff5f2e", drag: 2.2 });
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.life <= 0 || s.y < -45 || s.y > H + 20 || s.x < -30 || s.x > W + 30) { pShots.splice(i, 1); continue; }
       const pool = state.boss && !state.boss.dead ? [state.boss, ...enemies] : enemies;
@@ -816,7 +831,13 @@
         } else if (s.kind === "ice") {
           damageEnemy(e, s.damage, true);
           freeze(e, s.slowT);
-          burst(s.x, s.y, 6, s.color, 110, 2.4, .26); ring(s.x, s.y, 6, 120, .2, s.color);
+          // 命中即爆开一圈冰晶碎片与霜环，明确传达“这里被冻住了”。
+          burst(s.x, s.y, 12, "#dff9ff", 180, 3.2, .38);
+          ring(s.x, s.y, 10, 210, .32, "#bff1ff"); ring(s.x, s.y, 6, 120, .2, s.color);
+          for (let k = 0; k < 10; k++) {
+            const a = k * TAU / 10 + rand(-.16, .16), v = rand(90, 210);
+            sparks.push({ x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(.28, .5), max: .5, size: rand(2.4, 5), color: k % 2 ? "#e9fcff" : "#7fd8ff", drag: 3 });
+          }
           // 冰晶碎裂：减速命中点周围的敌人（不造成伤害）。
           for (const o of pool) if (o !== e && o.hp > 0 && o.y > -20 && hit(o, s, s.splash + o.r)) freeze(o, s.slowT * .6);
           pShots.splice(i, 1);
@@ -1057,12 +1078,39 @@
       poly([[0, 17], [-6, 3], [-13, -5], [-5, -2], [0, -17], [5, -2], [13, -5], [6, 3]], color);
       poly([[-4, -2], [0, -17], [0, 5], [-3, 7]], "#fff8c7"); ctx.fillStyle = "#eb754e"; ctx.fillRect(-3, -2, 6, 4);
     }
-    // 冻结中的敌人：半透明冰晶覆盖在机身上。
+    // 冻结中的敌人：整只被冰壳包住——冷光、尖刺冰晶、棱线与飘雪，远远就能看出冻住了。
     if (e.slowT > 0) {
-      ctx.globalAlpha = .46; ctx.fillStyle = "#9fe8ff";
-      ctx.beginPath(); ctx.moveTo(0, -e.r * 1.15); ctx.lineTo(e.r * .95, -e.r * .2); ctx.lineTo(e.r * .6, e.r * .95); ctx.lineTo(-e.r * .6, e.r * .95); ctx.lineTo(-e.r * .95, -e.r * .2); ctx.closePath(); ctx.fill();
-      ctx.globalAlpha = .9; ctx.strokeStyle = "#e2faff"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-e.r * .5, -e.r * .55); ctx.lineTo(e.r * .2, e.r * .1); ctx.lineTo(-e.r * .15, e.r * .55); ctx.moveTo(e.r * .5, -e.r * .4); ctx.lineTo(e.r * .2, e.r * .1); ctx.stroke();
+      const r = e.r, pulse = 1 + .05 * Math.sin(state.ticks * .18 + e.id);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter"; glow(0, 0, r * 2.5, "#79d8ff7a");
+      ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = .34; ctx.fillStyle = "#3f9ed4";
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.12, r * 1.12, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+
+      // 外层八向冰刺轮廓。
+      const shell = [];
+      for (let k = 0; k < 16; k++) {
+        const a = k * TAU / 16 - Math.PI / 2, rr = r * (k % 2 ? 1.12 : 1.48) * pulse;
+        shell.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+      }
+      ctx.globalAlpha = .34; poly(shell, "#a9e9ff");
+      ctx.globalAlpha = .95; ctx.strokeStyle = "#eafcff"; ctx.lineWidth = 2;
+      ctx.beginPath(); shell.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke();
+      // 从中心放射的冰棱，让冰壳有晶体切面而不是一层色块。
+      ctx.globalAlpha = .65; ctx.strokeStyle = "#d6f6ff"; ctx.lineWidth = 1.4;
+      for (let k = 0; k < 8; k++) {
+        const a = k * TAU / 8 - Math.PI / 2, rr = r * 1.42 * pulse;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a + .22) * r * .32, Math.sin(a + .22) * r * .32);
+        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); ctx.stroke();
+      }
+      // 机身正面的大块冰晶与高光。
+      ctx.globalAlpha = .52; poly([[0, -r * 1.18], [r * .58, -r * .22], [0, r * 1.06], [-r * .58, -r * .22]], "#d9f8ff");
+      ctx.globalAlpha = .68; poly([[0, -r * .82], [r * .26, -r * .12], [0, r * .72], [-r * .26, -r * .12]], "#f4ffff");
+      ctx.globalAlpha = .9; ctx.fillStyle = "#ffffff";
+      for (let k = 0; k < 7; k++) {
+        const a = k * 2.399 + state.ticks * .02, rr = r * (.45 + (k % 3) * .27);
+        ctx.fillRect(Math.cos(a) * rr - 1.4, Math.sin(a) * rr - 1.4, 2.8, 2.8);
+      }
       ctx.globalAlpha = 1;
     }
     // 灼烧中的敌人：身上跳动的火苗，提示正在持续掉血。
@@ -1096,23 +1144,41 @@
         ctx.fillStyle = "#ffffff"; ctx.fillRect(-1.2, -9, 2.4, 7);
         ctx.fillStyle = "#ffd9a8"; ctx.fillRect(-2, 14, 4, 4 + (state.ticks % 4));
       } else if (s.kind === "flame") {
-        // 火焰弹：橙红火舌沿飞行方向拉长，随剩余寿命收束，叠加发光更像火焰。
-        const k = clamp(s.life / (s.maxLife || .5), 0, 1), r = s.r * (0.5 + 0.5 * k);
+        // 火焰弹：多层跳动的火舌 + 拖尾火星，尺寸与判定半径一致，明显是一团火而不是小点。
+        const k = clamp(s.life / (s.maxLife || .5), 0, 1), r = s.r * (0.62 + 0.38 * k);
+        const flick = 1 + Math.sin(state.ticks * .55 + s.x * .07) * .08;
         ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
         ctx.globalCompositeOperation = "lighter";
-        glow(0, 0, r * 3.4, "#ff7a3d88");
-        ctx.fillStyle = "#ff4f24"; ctx.beginPath(); ctx.ellipse(0, 0, r * .82, r * 1.55, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = "#ffa53c"; ctx.beginPath(); ctx.ellipse(0, -r * .22, r * .54, r * 1.08, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = "#fff1b8"; ctx.beginPath(); ctx.ellipse(0, -r * .34, r * .25, r * .62, 0, 0, TAU); ctx.fill();
-        ctx.globalCompositeOperation = "source-over";
+        glow(0, 0, r * 3.8, "#ff7a3d99");
+        ctx.fillStyle = "#e93218"; ctx.beginPath(); ctx.ellipse(0, r * .52, r * .78, r * 1.85 * flick, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#ff4f24"; ctx.beginPath(); ctx.ellipse(0, 0, r * .98, r * 1.7 * flick, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#ff8a2e"; ctx.beginPath(); ctx.ellipse(0, -r * .18, r * .72, r * 1.38, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#ffc247"; ctx.beginPath(); ctx.ellipse(0, -r * .3, r * .46, r * .98, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#fff6cf"; ctx.beginPath(); ctx.ellipse(0, -r * .45, r * .23, r * .6, 0, 0, TAU); ctx.fill();
+        // 两侧跳动的火苗尖端。
+        ctx.fillStyle = "#ff7a2f"; ctx.globalAlpha = .78;
+        for (const side of [-1, 1]) { ctx.beginPath(); ctx.ellipse(side * r * .7, r * .12, r * .28, r * .78 * flick, side * .22, 0, TAU); ctx.fill(); }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
       } else if (s.kind === "ice") {
-        // 冰冻弹：浅蓝冰晶，沿飞行方向拉长并带冷光。
+        // 冰冻弹：六角雪花状冰晶 + 冷光光晕，明显区别于普通青色弹。
         const r = s.r;
         ctx.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
-        glow(0, 0, r * 3.2, "#8fe3ff88");
-        poly([[0, -r * 1.75], [r * .8, -r * .1], [0, r * 1.35], [-r * .8, -r * .1]], "#e6fbff");
-        poly([[0, -r * 1.25], [r * .42, -r * .05], [0, r * .95], [-r * .42, -r * .05]], s.color);
-        ctx.fillStyle = "#ffffff"; ctx.fillRect(-r * .14, -r * .95, r * .28, r * 1.25);
+        glow(0, 0, r * 3.6, "#8fe3ff99");
+        ctx.strokeStyle = "#eaffff"; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+        for (let k = 0; k < 6; k++) {
+          const a = k * TAU / 6 + state.ticks * .03;
+          const px = Math.cos(a) * r * 1.32, py = Math.sin(a) * r * 1.32;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(px, py); ctx.stroke();
+          const bx = Math.cos(a) * r * .85, by = Math.sin(a) * r * .85;
+          for (const side of [-1, 1]) {
+            const ba = a + side * .55;
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(ba) * r * .4, by + Math.sin(ba) * r * .4); ctx.stroke();
+          }
+        }
+        poly([[0, -r * 1.5], [r * .78, -r * .1], [0, r * 1.2], [-r * .78, -r * .1]], "#e6fbff");
+        poly([[0, -r * 1.1], [r * .42, -r * .05], [0, r * .85], [-r * .42, -r * .05]], s.color);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(-r * .14, -r * .85, r * .28, r * 1.1);
+        ctx.lineCap = "butt";
       } else if (s.homing) {
         ctx.globalAlpha = 1;
         glow(0, 0, 28, s.color + "99");
@@ -1193,16 +1259,29 @@
   }
   function drawOrbs() {
     if (!player || state.mode === "menu" || (state.mode === "end" && state.lives <= 0) || player.weapon.type !== 4) return;
-    const col = WEAPONS[4].color;
-    for (const o of orbPositions()) {
+    const col = WEAPONS[4].color, orbs = orbPositions();
+    // 三层轨道底纹：淡淡描出覆盖范围，一眼能看出旋转弹变大、变宽了。
+    ctx.save(); ctx.globalAlpha = .16; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    for (let layer = 0; layer < ORB_RINGS.length; layer++) {
+      const o = orbs.find(v => v.layer === layer);
+      if (!o) continue;
+      ctx.beginPath(); ctx.arc(player.x, player.y, o.radius, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+    for (const o of orbs) {
+      const r = o.r;
       ctx.save(); ctx.translate(o.x, o.y);
-      // 旋转弹：外层大菱形 + 内芯，尺寸与判定半径 ORB_R 一致，存在感更足。
-      glow(0, 0, ORB_R * 2.5, col + "8c");
-      ctx.rotate(o.a * 2.4);
-      poly([[0, -ORB_R], [ORB_R * .8, 0], [0, ORB_R], [-ORB_R * .8, 0]], "#fff6cf");
-      poly([[0, -ORB_R * .72], [ORB_R * .56, 0], [0, ORB_R * .72], [-ORB_R * .56, 0]], col);
-      ctx.beginPath(); ctx.arc(0, 0, ORB_R * .24, 0, TAU); ctx.fillStyle = "#ffffff"; ctx.fill();
-      ctx.strokeStyle = col + "cc"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, ORB_R * .5, 0, TAU); ctx.stroke();
+      glow(0, 0, r * 2.6, col + "8c");
+      ctx.rotate(o.a * (2.4 + o.layer * .35));
+      poly([[0, -r], [r * .8, 0], [0, r], [-r * .8, 0]], "#fff6cf");
+      poly([[0, -r * .72], [r * .56, 0], [0, r * .72], [-r * .56, 0]], col);
+      ctx.beginPath(); ctx.arc(0, 0, r * .24, 0, TAU); ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.strokeStyle = col + "cc"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, r * .5, 0, TAU); ctx.stroke();
+      // 外层能量球额外带一小段拖尾，强化三层旋转的层次感。
+      if (o.layer === 2) {
+        ctx.globalAlpha = .45; ctx.strokeStyle = "#fff2b8"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, r * .82, -.85, .15); ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -1394,6 +1473,6 @@
     update(dt); render(); requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
-  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, bolts, SHIPS, STAGES, WEAPONS, MAX_LV }), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
+  if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, bolts, SHIPS, STAGES, WEAPONS, MAX_LV }), orbLayout: () => orbPositions(), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
   requestAnimationFrame(frame);
 })();
