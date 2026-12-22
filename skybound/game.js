@@ -99,6 +99,7 @@
     g.gain.exponentialRampToValueAtTime(volume, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + duration + 0.03);
+    o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (_) {} };
   }
   function sfx(name) {
     if (name === "shoot") tone(state.ship === 1 ? 740 : state.ship === 2 ? 175 : 520, 0.055, "square", 0.013, 250);
@@ -244,6 +245,7 @@
   function resumeGame() {
     if (state.mode !== "paused") return;
     state.mode = "playing"; $("pauseScreen").hidden = true; $("flightStatus").textContent = "飞行中";
+    state.pausedByHide = false;
     unlockAudio(); state.last = performance.now(); canvas.focus({ preventScroll: true });
   }
   function finishGame(victory) {
@@ -1477,14 +1479,29 @@
   $("backButton").addEventListener("click", returnToHangar); $("resumeButton").addEventListener("click", resumeGame);
   $("helpButton").addEventListener("click", toggleHelp); $("closeHelpButton").addEventListener("click", closeHelp);
   $("soundButton").addEventListener("click", () => { setMuted(!state.muted); refreshRecord(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { pauseGame(); keys.clear(); } });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      // 切到后台时自动暂停，并标记来源，回到前台可自动恢复，避免误以为画面卡死。
+      if (state.mode === "playing") { pauseGame(); state.pausedByHide = true; }
+      keys.clear();
+    } else if (state.pausedByHide && state.mode === "paused") {
+      state.pausedByHide = false; resumeGame();
+    }
+  });
   window.addEventListener("blur", () => { keys.clear(); });
 
   function frame(now) {
-    if (!state.last) state.last = now;
-    const dt = Math.min(1 / 30, Math.max(0, (now - state.last) / 1000)); state.last = now;
-    state.ticks++;
-    update(dt); render(); requestAnimationFrame(frame);
+    // 单帧异常不应冻结整个游戏循环：捕获后仍继续调度下一帧，并记录错误便于定位。
+    try {
+      if (!state.last) state.last = now;
+      const dt = Math.min(1 / 30, Math.max(0, (now - state.last) / 1000)); state.last = now;
+      state.ticks++;
+      update(dt); render();
+    } catch (err) {
+      window.__SKYBOUND_ERROR__ = String(err && (err.stack || err.message) || err);
+      console.error("[skybound] frame error:", err);
+    }
+    requestAnimationFrame(frame);
   }
   // Read-only QA inspection; not exposed in the page interface.
   if (params.has("test")) window.__SKYBOUND_TEST__ = { state, inspect: () => ({ player, enemies, pShots, eShots, drops, bolts, SHIPS, STAGES, WEAPONS, MAX_LV, BOSS_IMG }), orbLayout: () => orbPositions(), startGame, finishGame, pauseGame, resumeGame, returnToHangar, useBomb, fireNova, hurtPlayer, stageCleared, spawnBoss, updateWaves, damageEnemy, pickWeapon, upgradeWeapon, collectDrop, maybeDrop, setWeapon: (type, lv) => { player.weapon.type = clamp(type, 0, WEAPONS.length - 1); player.weapon.levels[player.weapon.type] = clamp(lv, 1, MAX_LV); player.weapon.beamT = 0; player.weapon.orbCd = 0; player.gunTimer = 0; } };
