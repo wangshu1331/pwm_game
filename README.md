@@ -7,6 +7,7 @@
 | 游戏 | 目录 | 简介 | 在线试玩 |
 | --- | --- | --- | --- |
 | 星穹突围 · Skybound | [`skybound/`](skybound/) | 竖版像素街机飞行射击：三架战机、四段空域、Boss 战、自动开火、八种数字道具武器（脉冲/散弹/激光/追踪导弹/旋转弹/火焰弹/冰冻弹/雷电弹，各自独立等级，每吃一个升一级） | [点此试玩](https://wbapp-jt1xkobngvc5qqikci3jn4.apps.workbuddy.host/?sharecode=SLHHIIGBKA) |
+| 猫猫喂食站 · Meow Meal Station | [`emberwatch/`](emberwatch/) | 猫猫主题肉鸽塔防：用粮碗、冻干、鱼干、鸡胸肉投喂猫猫和偶尔来蹭饭的奇怪小动物，守住十波并挑选随机零食强化 | [开饭啦](emberwatch/) |
 
 ## 怎么玩
 
@@ -16,19 +17,24 @@
 
 ```bash
 python3 -m http.server 8000
-# 然后访问 http://localhost:8000/skybound/
+# 然后访问 http://localhost:8000/ 查看合集首页
 ```
 
 ## 目录结构
 
-```
+```text
 pwm_game/
-├── README.md          本文件（游戏索引）
-└── skybound/          星穹突围 · 竖版飞行射击
+├── README.md          本文件与游戏入口索引
+├── skybound/          星穹突围 · 竖版像素街机飞行射击
+│   ├── index.html
+│   ├── style.css
+│   ├── game.js
+│   └── readme.md
+└── emberwatch/        猫猫喂食站 · 肉鸽塔防
     ├── index.html
     ├── style.css
     ├── game.js
-    └── readme.md      游戏详细说明（玩法、操作、兼容性）
+    └── readme.md
 ```
 
 ## 新增游戏约定

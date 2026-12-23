@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f8f1e6"><meta name="description" content="猫猫喂食站：用猫粮、冻干、鱼干和鸡胸肉投喂来袭猫猫，守护主粮碗。"><title>猫猫喂食站 · 肉鸽塔防</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="back" href="../">← 游戏合集</a><div class="brand"><span class="sigil" aria-hidden="true">🐾</span><div><h1>猫猫喂食站</h1><small>MEOW MEAL STATION · ROGUELITE DEFENSE</small></div></div><button id="sound" class="icon" aria-label="切换音效">♫</button></header>
+<main class="shell">
+<section class="board-wrap">
+<div class="bar"><div><small>来吃饭啦</small><b id="wave">准备</b></div><div><small>主粮碗</small><b id="hp">20 / 20</b></div><div><small>猫条币</small><b id="gold">160</b></div><div><small>吃饱的猫</small><b id="kills">0</b></div><button id="pause" class="pause" disabled>暂停</button></div>
+<div class="field" id="field"><canvas id="game" width="900" height="620" aria-label="猫猫喂食站战场"></canvas><div class="toast" id="toast" aria-live="polite"></div>
+<div class="overlay" id="start"><div class="modal"><span class="eyebrow">WELCOME TO THE MEOW MEAL STATION</span><h2>猫猫喂食站</h2><p>小猫猫从小小一只开始，吃到的食物越多就长得越圆；偶尔还有水豚、浣熊、鸭鸭和小狐狸来蹭饭！</p><ul><li>选择粮碗或肉肉，再点击地图上的餐垫部署</li><li>每次攻击送出一份食物，吃撑的小动物会打嗝躺平</li><li>点击喂食点升级或收回；每波后挑一项随机小零食强化</li></ul><button id="startBtn" class="primary">开饭啦</button></div></div>
+<div class="overlay hidden" id="upgrade"><div class="modal reward-modal"><span class="eyebrow">NICE NAP · PICK A SNACK</span><h2>猫猫小奖励</h2><p>选一份本局强化小零食吧。</p><div class="choices" id="choices"></div><button id="continue" class="primary">继续营业</button></div></div>
+<div class="overlay hidden" id="ended"><div class="modal"><span class="eyebrow">TODAY AT THE CAT CAFE</span><h2 id="endTitle">主粮碗空啦</h2><p id="endText"></p><button id="again" class="primary">再开一局</button></div></div>
+</div>
+<div class="hint"><span>猫猫入口 <i></i> 找饭路线</span><span>点餐垫放粮 · 点粮碗升级</span><span>空格暂停</span></div>
+</section>
+<aside class="panel">
+<div class="section-title"><span>01 / TODAY'S MENU</span><h2>摆好喂食点</h2><p>选一种食物，再点地图上的餐垫。</p></div>
+<div class="towers" id="towers"></div>
+<div class="selected" id="selected"><div class="empty">选择炮塔或点击已摆放食物查看详情</div></div>
+<div class="section-title relic-title"><span>02 / CAT TREATS</span><h2>猫猫小零食</h2></div><div id="relics" class="relics"><span class="empty">每波后挑一份强化</span></div>
+<div class="actions"><button id="speed" class="secondary" disabled>⏩ 加速 ×1</button><button id="mute" class="secondary">音效：开</button></div>
+</aside>
+</main>
+<footer><span>MEOW MEAL STATION / 01</span><span>投喂一口，幸福加倍。</span><a href="../skybound/">也去玩星穹突围 →</a></footer>
+<script src="game.js"></script>
+</body></html>
