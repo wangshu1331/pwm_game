@@ -24,6 +24,7 @@ python3 -m http.server 8000
 
 ```text
 pwm_game/
+├── index.html         合集首页（两个游戏卡片入口，纯静态离线可开）
 ├── README.md          本文件与游戏入口索引
 ├── skybound/          星穹突围 · 竖版像素街机飞行射击
 │   ├── index.html
