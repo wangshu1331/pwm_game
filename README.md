@@ -2,6 +2,8 @@
 
 一些纯静态、零依赖、打开就能玩的小游戏。每个游戏一个子目录，互不干扰。
 
+**合集首页（一个入口玩全部）**：[进入 pwm_game 小游戏合集](https://wbapp-trttr1eckgurdtoa1wzi5c.app.workbuddy.cc/?sharecode=MUXZPGR2JC)（也可直接双击根目录 `index.html` 离线打开）
+
 ## 游戏列表
 
 | 游戏 | 目录 | 简介 | 在线试玩 |
