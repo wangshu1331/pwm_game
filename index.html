@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1223">
-<meta name="description" content="pwm_game 小游戏合集：星穹突围（竖版像素飞行射击）与猫猫喂食站（猫猫肉鸽塔防），纯静态、零依赖、打开就能玩。">
+<meta name="description" content="pwm_game 小游戏合集：收录星穹突围、猫猫喂食站、猫猫连连看和霓虹贪吃蛇，可离线游玩。">
 <title>pwm_game · 小游戏合集</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1223'/%3E%3Cpath d='M32 8 48 46 32 38 16 46z' fill='%2366f0dc'/%3E%3Ccircle cx='46' cy='18' r='6' fill='%23ffb45c'/%3E%3C/svg%3E">
 <style>
@@ -45,7 +45,7 @@
   .intro .eyebrow{font:700 11px/1 var(--mono);letter-spacing:2.6px;color:#66f0dc;margin-bottom:12px}
   .intro h2{margin:0 0 10px;font-size:clamp(22px,3.4vw,32px);line-height:1.35;letter-spacing:.5px}
   .intro p{margin:0;color:var(--muted);font-size:14px;line-height:1.85}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:22px}
   .card{
     position:relative;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
     text-decoration:none;color:inherit;border:1px solid var(--line);
@@ -81,6 +81,10 @@
   .card--meow{--accent:#ffb45c;--cover-bg:#f2e4cf}
   .card--meow .body{background:#1b1c2c}
   .card--meow .badge{color:#3a1c06}
+  .card--link{--accent:#ffc88a;--cover-bg:#302242}
+  .card--snake{--accent:#60f0d1;--cover-bg:#0a2032}
+  .cover.canvas-cover{display:grid;place-items:center;background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);background-size:24px 24px}
+  .cover.canvas-cover img{width:auto;height:76%;max-width:75%;object-fit:contain}
   .foot{margin-top:clamp(30px,5vw,50px);padding-top:20px;border-top:1px solid var(--line);
     display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
     font:11px/1.7 var(--mono);color:#6f8aa3}
@@ -100,13 +104,13 @@
       </div>
       <div><h1>小游戏合集<span>PWM GAME ARCADE</span></h1></div>
     </div>
-    <div class="tag">纯静态 · 零依赖 · 打开即玩</div>
+    <div class="tag">纯静态 · 支持离线</div>
   </header>
 
   <section class="intro">
     <div class="eyebrow">PICK A GAME / 选一个开玩</div>
-    <h2>两款原创小游戏，点开就上头</h2>
-    <p>全部由 HTML / CSS / JavaScript 手写，画面与音效在本地实时生成，无需安装、无需联网，手机和电脑都能直接玩。挑一个，开始吧。</p>
+    <h2>四款网页小游戏</h2>
+    <p>选择一款游戏，手机和电脑都可以直接玩。</p>
   </section>
 
   <main class="grid">
@@ -156,6 +160,24 @@
         <p>用粮碗、冻干、鱼干和鸡胸肉布防，投喂一波波来袭的猫猫（还有水豚、浣熊、小狐狸），守住主粮碗，每波挑一份零食强化。</p>
         <div class="chips"><span>四种投喂</span><span>20 波</span><span>组合加成</span><span>随机强化</span></div>
         <div class="go"><span>开饭啦</span><span class="arrow">→</span></div>
+      </div>
+    </a>
+    <a class="card card--link" href="meowlink/index.html">
+      <div class="cover canvas-cover"><img src="meowlink/assets/cats/calico.svg" alt=""></div>
+      <div class="body">
+        <h3>猫猫连连看</h3>
+        <div class="en">MEOW LINK</div>
+        <p>找出能用两次转弯连起来的同款猫咪，挑战八关，刷新本机得分榜。</p>
+        <div class="go"><span>开始配对</span><span class="arrow">→</span></div>
+      </div>
+    </a>
+    <a class="card card--snake" href="snake/index.html">
+      <div class="cover canvas-cover"><img src="snake/cover.png" alt=""></div>
+      <div class="body">
+        <h3>霓虹贪吃蛇</h3>
+        <div class="en">NEON SNAKE</div>
+        <p>用方向键或滑动改变方向，吃果实、躲开墙壁和自己的尾巴，刷新最高分。</p>
+        <div class="go"><span>开始游戏</span><span class="arrow">→</span></div>
       </div>
     </a>
   </main>
