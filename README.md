@@ -9,7 +9,8 @@
 | 游戏 | 目录 | 简介 | 在线试玩 |
 | --- | --- | --- | --- |
 | 星穹突围 · Skybound | [`skybound/`](skybound/) | 竖版像素街机飞行射击：三架战机、四段空域、Boss 战、自动开火、八种数字道具武器（脉冲/散弹/激光/追踪导弹/旋转弹/火焰弹/冰冻弹/雷电弹，各自独立等级，每吃一个升一级） | [点此试玩](https://wbapp-jt1xkobngvc5qqikci3jn4.apps.workbuddy.host/?sharecode=SLHHIIGBKA) |
-| 猫猫喂食站 · Meow Meal Station | [`emberwatch/`](emberwatch/) | 猫猫主题肉鸽塔防：用粮碗、冻干、鱼干、鸡胸肉投喂猫猫和偶尔来蹭饭的奇怪小动物，守护四处喂食站共二十波，并挑选随机零食强化 | [开饭啦](https://wbapp-zzt64ztfhfyc2j5s48440v.app.workbuddy.cc/?sharecode=ZIAY6L6TIH) |
+| 猫猫连连看 · Meow Link | [`meowlink/`](meowlink/) | 国内猫种主题连连看：寻找中华田园猫、橘猫、狸花猫等相同图案，在不超过两次转弯的路线中消除牌面，填写昵称后挑战八关并记录本机最高分 | [开始游戏](meowlink/) |
+| 猫猫喂食站 · Meow Meal Station | [`emberwatch/`](emberwatch/) | 猫猫主题肉鸽塔防：用粮碗、冻干、鱼干、鸡胸肉投喂猫猫和偶尔来蹭饭的奇怪小动物，守护四处喂食站共二十波，并挑选随机零食强化 | [开饭啦](https://app.example/) |
 
 ## 怎么玩
 
@@ -33,7 +34,12 @@ pwm_game/
 │   ├── style.css
 │   ├── game.js
 │   └── readme.md
-└── emberwatch/        猫猫喂食站 · 肉鸽塔防
+├── emberwatch/        猫猫喂食站 · 肉鸽塔防
+│   ├── index.html
+│   ├── style.css
+│   ├── game.js
+│   └── readme.md
+└── meowlink/          猫猫连连看 · Meow Link
     ├── index.html
     ├── style.css
     ├── game.js
